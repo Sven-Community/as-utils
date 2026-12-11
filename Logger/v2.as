@@ -367,22 +367,28 @@ namespace Logger
                         continue;
                     }
 
-                    string replacement = string( kwargs[ keyword ] );
-
-                    if( replacement.IsEmpty() )
+                    while( index != String::INVALID_INDEX )
                     {
-                        if( Config.SensitiveKeywordArguments )
-                        {
-                            this.opCall( "ERROR got empty/non-string key word value in message: {}", { keyword, message } );
-                            int[]a(0);a[1];
-                            return String::EMPTY_STRING;
-                        }
-                    }
+                        string replacement = string( kwargs[ keyword ] );
 
-                    const uint size = keyword.Length() + 2;
-                    string before = buffer.SubString( 0, index );
-                    string after = buffer.SubString( index + size, buffer.Length() - index - size );
-                    buffer = before + replacement + after;
+                        if( replacement.IsEmpty() )
+                        {
+                            if( Config.SensitiveKeywordArguments )
+                            {
+                                this.opCall( "ERROR got empty/non-string key word value in message: {}", { keyword, message } );
+                                int[]a(0);a[1];
+                                return String::EMPTY_STRING;
+                            }
+                        }
+
+                        const uint size = keyword.Length() + 2;
+                        string before = buffer.SubString( 0, index );
+                        string after = buffer.SubString( index + size, buffer.Length() - index - size );
+                        buffer = before + replacement + after;
+
+                        // Find next
+                        index = buffer.Find( '{' + keyword + '}' );
+                    }
                 }
             }
 
