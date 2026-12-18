@@ -24,46 +24,46 @@
 
 namespace Entity
 {
-    /**
-    * @brief Return whatever @p entity is facing towards @p target.
-    */
-    bool IsFacing( CBaseEntity@ entity, CBaseEntity@ target, float dot = 0.5f )
-    {
-        Vector vecSrc = entity.pev.origin;
-        Vector vecEnd = target.pev.origin;
+	/**
+	* @brief Return whatever @p entity is facing towards @p target.
+	*/
+	bool IsFacing( CBaseEntity@ entity, CBaseEntity@ target, float dot = 0.5f )
+	{
+		Vector vecSrc = entity.pev.origin;
+		Vector vecEnd = target.pev.origin;
 
-        if( entity.IsPlayer() )
-        {
-            vecSrc = entity.pev.origin + entity.pev.view_ofs;
-        }
-        else if( entity.IsMonster() )
-        {
-            vecEnd = entity.EyePosition();
-        }
+		if( entity.IsPlayer() )
+		{
+			vecSrc = entity.pev.origin + entity.pev.view_ofs;
+		}
+		else if( entity.IsMonster() )
+		{
+			vecEnd = entity.EyePosition();
+		}
 
-        if( target.IsPlayer() )
-        {
-            vecEnd = target.pev.origin + target.pev.view_ofs;
-        }
-        else if( target.IsMonster() )
-        {
-            vecEnd = target.EyePosition();
-        }
-        else if( target.IsBSPModel() )
-        {
-            vecEnd = target.Center();
-        }
+		if( target.IsPlayer() )
+		{
+			vecEnd = target.pev.origin + target.pev.view_ofs;
+		}
+		else if( target.IsMonster() )
+		{
+			vecEnd = target.EyePosition();
+		}
+		else if( target.IsBSPModel() )
+		{
+			vecEnd = target.Center();
+		}
 
-        TraceResult tr;
-        g_Utility.TraceLine( vecSrc, vecEnd, ignore_monsters, ignore_glass, entity.edict(), tr );
+		TraceResult tr;
+		g_Utility.TraceLine( vecSrc, vecEnd, ignore_monsters, ignore_glass, entity.edict(), tr );
 
-        if( tr.flFraction < 1.0 )
-            return false;
+		if( tr.flFraction < 1.0 )
+			return false;
 
-        Math.MakeVectors( ( entity.IsPlayer() ? entity.pev.v_angle : entity.pev.angles ) );
+		Math.MakeVectors( ( entity.IsPlayer() ? entity.pev.v_angle : entity.pev.angles ) );
 
-        Vector vecToTarget = ( vecEnd - vecSrc ).Normalize();
+		Vector vecToTarget = ( vecEnd - vecSrc ).Normalize();
 
-        return ( DotProduct( g_Engine.v_forward, vecToTarget ) >= dot );
-    }
+		return ( DotProduct( g_Engine.v_forward, vecToTarget ) >= dot );
+	}
 }

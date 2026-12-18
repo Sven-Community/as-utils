@@ -24,40 +24,40 @@
 
 namespace String
 {
-    /**
-     * Parses common boolean text representations.
-     *
-     * @param input Text interpreted as true when its numeric value is nonzero
-     * or its value is "true" otherwise false.
-     * @param caseSensitive Whatever the input == "true" is case sensitive or not.
-     */
-    bool to_bool( const string&in input, bool caseSensitive = false )
-    {
-        if( atoi( input ) != 0 )
-            return true;
+	/**
+	 * Parses common boolean text representations.
+	 *
+	 * @param input Text interpreted as true when its numeric value is nonzero
+	 * or its value is "true" otherwise false.
+	 * @param caseSensitive Whatever the input == "true" is case sensitive or not.
+	 */
+	bool to_bool( const string&in input, bool caseSensitive = false )
+	{
+		if( atoi( input ) != 0 )
+			return true;
 
-        string stringCheck = input;
+		string stringCheck = input;
 
-        if( !caseSensitive )
-        {
-            stringCheck.ToLowercase();
-        }
+		if( !caseSensitive )
+		{
+			stringCheck.ToLowercase();
+		}
 
-        return ( stringCheck == "true" );
-    }
+		return ( stringCheck == "true" );
+	}
 
-    /**
-     * Converts a boolean value to text.
-     *
-     * @param input Boolean value to format.
-     * @param make_digit If true, returns "1" or "0"; otherwise returns "True" or "False".
-     */
-    string from_bool( bool input, bool make_digit = false )
-    {
-        if( make_digit )
-        {
-            return ( input ? "1" : "0" );
-        }
-        return ( input ? "True" : "False" );
-    }
+	/**
+	 * Converts a boolean value to text.
+	 *
+	 * @param input Boolean value to format.
+	 * @param make_digit If true, returns "1" or "0"; otherwise returns "True" or "False".
+	 */
+	string from_bool( bool input, bool make_digit = false )
+	{
+		if( make_digit )
+		{
+			return ( input ? "1" : "0" );
+		}
+		return ( input ? "True" : "False" );
+	}
 }

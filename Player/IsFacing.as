@@ -24,23 +24,23 @@
 
 namespace Player
 {
-    /**
-    * @brief Return whatever @p player is facing towards @p target.
-    *
-    * @details CBasePlayer::IsFacing is failing for some reason so i just made my own check.
-    */
-    bool IsFacing( CBasePlayer@ player, CBaseEntity@ target, float dot = 0.5f )
-    {
-        Vector vecSrc = player.pev.origin + player.pev.view_ofs;
+	/**
+	* @brief Return whatever @p player is facing towards @p target.
+	*
+	* @details CBasePlayer::IsFacing is failing for some reason so i just made my own check.
+	*/
+	bool IsFacing( CBasePlayer@ player, CBaseEntity@ target, float dot = 0.5f )
+	{
+		Vector vecSrc = player.pev.origin + player.pev.view_ofs;
 
-        TraceResult tr;
-        g_Utility.TraceLine( vecSrc, target.pev.origin, ignore_monsters, ignore_glass, player.edict(), tr );
+		TraceResult tr;
+		g_Utility.TraceLine( vecSrc, target.pev.origin, ignore_monsters, ignore_glass, player.edict(), tr );
 
-        if( tr.flFraction < 1.0 )
-            return false;
+		if( tr.flFraction < 1.0 )
+			return false;
 
-        Math.MakeVectors( player.pev.v_angle );
-        Vector vecToTarget = ( target.pev.origin - vecSrc ).Normalize();
-        return ( DotProduct( g_Engine.v_forward, vecToTarget ) >= dot );
-    }
+		Math.MakeVectors( player.pev.v_angle );
+		Vector vecToTarget = ( target.pev.origin - vecSrc ).Normalize();
+		return ( DotProduct( g_Engine.v_forward, vecToTarget ) >= dot );
+	}
 }

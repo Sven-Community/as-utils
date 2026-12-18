@@ -29,78 +29,78 @@
 
 namespace Logger
 {
-    /**
-     * @brief Buffered file output helpers.
-     */
-    namespace file
-    {
-        /** @brief Number of seconds between buffered writes. */
-        float g_WriteInterval = 5.0f;
+	/**
+	 * @brief Buffered file output helpers.
+	 */
+	namespace file
+	{
+		/** @brief Number of seconds between buffered writes. */
+		float g_WriteInterval = 5.0f;
 
-        /** @brief Maximum number of messages written per file and interval. */
-        uint g_WriteMaxLogs = 20;
+		/** @brief Maximum number of messages written per file and interval. */
+		uint g_WriteMaxLogs = 20;
 
-        /** @brief Scheduled callback used to flush buffered messages. */
-        CScheduledFunction@ g_ScheduledFunction = null;
+		/** @brief Scheduled callback used to flush buffered messages. */
+		CScheduledFunction@ g_ScheduledFunction = null;
 
-        /** @brief Buffered messages grouped by resolved file path. */
-        dictionary g_Files;
+		/** @brief Buffered messages grouped by resolved file path. */
+		dictionary g_Files;
 
-        /**
-         * @brief Resolves a logger filename to the module's store directory.
-         * @param filename Relative filename inside the store directory.
-         * @return The resolved script file path.
-         */
-        string getFilePath( const string&in filename )
-        {
-            return "scripts/" + ( g_Module.GetModuleName() != "MapModule" ? "plugins" : "maps" ) + "/store/" + filename;
-        }
+		/**
+		 * @brief Resolves a logger filename to the module's store directory.
+		 * @param filename Relative filename inside the store directory.
+		 * @return The resolved script file path.
+		 */
+		string getFilePath( const string&in filename )
+		{
+			return "scripts/" + ( g_Module.GetModuleName() != "MapModule" ? "plugins" : "maps" ) + "/store/" + filename;
+		}
 
-        /**
-         * @brief Deletes a logger file and clears its pending messages.
-         * @param filename Relative filename inside the store directory.
-         */
-        void delete( const string&in filename )
-        {
-            string filePath = getFilePath( filename );
+		/**
+		 * @brief Deletes a logger file and clears its pending messages.
+		 * @param filename Relative filename inside the store directory.
+		 */
+		void delete( const string&in filename )
+		{
+			string filePath = getFilePath( filename );
 
-            File@ file = g_FileSystem.OpenFile( filePath, OpenFile::OpenFile::WRITE );
+			File@ file = g_FileSystem.OpenFile( filePath, OpenFile::OpenFile::WRITE );
 
-            if( file !is null && file.IsOpen() )
-            {
-                file.Remove();
-            }
+			if( file !is null && file.IsOpen() )
+			{
+				file.Remove();
+			}
 
-            g_Files.delete( filePath );
-        }
+			g_Files.delete( filePath );
+		}
 
-        /**
-         * @brief Queues a message for buffered writing.
-         * @param message Message to append to the file.
-         * @param filename Relative filename inside the store directory.
-         */
-        void write( string&in message, const string&in filename )
-        {
-            string filePath = getFilePath( filename );
+		/**
+		 * @brief Queues a message for buffered writing.
+		 * @param message Message to append to the file.
+		 * @param filename Relative filename inside the store directory.
+		 */
+		void write( string&in message, const string&in filename )
+		{
+			string filePath = getFilePath( filename );
 
-            array<string>@ logs;
+			array<string>@ logs;
 
-            if( !g_Files.get( filePath, @logs ) || logs is null )
-            {
-                @logs = { message };
-                @g_Files[ filePath ] = logs;
-            }
-            else
-            {
-                logs.insertLast( message );
-            }
+			if( !g_Files.get( filePath, @logs ) || logs is null )
+			{
+				@logs = { message };
+				@g_Files[ filePath ] = logs;
+			}
+			else
+			{
+				logs.insertLast( message );
+			}
 
-            if( g_ScheduledFunction is null )
-            {
-                @g_ScheduledFunction = g_Scheduler.SetInterval( "__Logger_file_write__", g_WriteInterval, g_Scheduler.REPEAT_INFINITE_TIMES );
-            }
-        }
-    }
+			if( g_ScheduledFunction is null )
+			{
+				@g_ScheduledFunction = g_Scheduler.SetInterval( "__Logger_file_write__", g_WriteInterval, g_Scheduler.REPEAT_INFINITE_TIMES );
+			}
+		}
+	}
 }
 
 /**
@@ -111,51 +111,51 @@ namespace Logger
  */
 void __Logger_file_write__()
 {
-    dictionary@ files = Logger::file::g_Files;
-    array<string>@ filenames = files.getKeys();
-    const uint length = filenames.length();
+	dictionary@ files = Logger::file::g_Files;
+	array<string>@ filenames = files.getKeys();
+	const uint length = filenames.length();
 
-    for( uint ui = 0; ui < length; ui++ )
-    {
-        string filename = filenames[ui];
-        array<string>@ logs;
+	for( uint ui = 0; ui < length; ui++ )
+	{
+		string filename = filenames[ui];
+		array<string>@ logs;
 
-        if( !files.get( filename, @logs ) || logs is null || logs.length() <= 0)
-        {
-            files.delete( filename );
-            continue;
-        }
+		if( !files.get( filename, @logs ) || logs is null || logs.length() <= 0)
+		{
+			files.delete( filename );
+			continue;
+		}
 
-        File@ file = g_FileSystem.OpenFile( filename, OpenFile::OpenFile::APPEND );
+		File@ file = g_FileSystem.OpenFile( filename, OpenFile::OpenFile::APPEND );
 
-        // if it's null then it may not exist.
-        if( file is null )
-        {
-            @file = g_FileSystem.OpenFile( filename, OpenFile::OpenFile::WRITE );
+		// if it's null then it may not exist.
+		if( file is null )
+		{
+			@file = g_FileSystem.OpenFile( filename, OpenFile::OpenFile::WRITE );
 
-            if( file !is null && file.IsOpen() )
-            {
-                file.Write( String::EMPTY_STRING );
-                file.Close();
-                @file = g_FileSystem.OpenFile( filename, OpenFile::OpenFile::APPEND );
-            }
-        }
+			if( file !is null && file.IsOpen() )
+			{
+				file.Write( String::EMPTY_STRING );
+				file.Close();
+				@file = g_FileSystem.OpenFile( filename, OpenFile::OpenFile::APPEND );
+			}
+		}
 
-        if( file !is null && file.IsOpen() )
-        {
-            for( uint ui2 = 0; ui2 < logs.length() && ui2 < Logger::file::g_WriteMaxLogs; ui2++ )
-            {
-                file.Write( logs[0] );
-                logs.removeAt(0);
-            }
+		if( file !is null && file.IsOpen() )
+		{
+			for( uint ui2 = 0; ui2 < logs.length() && ui2 < Logger::file::g_WriteMaxLogs; ui2++ )
+			{
+				file.Write( logs[0] );
+				logs.removeAt(0);
+			}
 
-            file.Close();
-        }
-    }
+			file.Close();
+		}
+	}
 
-    if( files.getSize() <= 0 )
-    {
-        g_Scheduler.RemoveTimer( Logger::file::g_ScheduledFunction );
-        @Logger::file::g_ScheduledFunction = null;
-    }
+	if( files.getSize() <= 0 )
+	{
+		g_Scheduler.RemoveTimer( Logger::file::g_ScheduledFunction );
+		@Logger::file::g_ScheduledFunction = null;
+	}
 }

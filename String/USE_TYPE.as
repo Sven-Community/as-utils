@@ -24,28 +24,28 @@
 
 namespace String
 {
-    /**
-     * Converts an entity use type to a readable string.
-     *
-     * @param input Use type to convert.
-     * @param enumName If true, returns the enum-style name (such as "USE_ON");
-     *                  otherwise returns the short label (such as "On").
-     */
-    string from_USE_TYPE( const USE_TYPE&in input, bool enumName = false )
-    {
-        switch( input )
-        {
-            case USE_ON:
-                return ( enumName ? "USE_ON" : "On" );
-            case USE_SET:
-                return ( enumName ? "USE_SET" : "Set" );
-            case USE_TOGGLE:
-                return ( enumName ? "USE_TOGGLE" : "Toggle" );
-            case USE_KILL:
-                return ( enumName ? "USE_KILL" : "Kill" );
-            case USE_OFF:
-            default:
-                return ( enumName ? "USE_OFF" : "Off" );
-        }
-    }
+	/**
+	 * Converts an entity use type to a readable string.
+	 *
+	 * @param input Use type to convert.
+	 * @param enumName If true, returns the enum-style name (such as "USE_ON");
+	 *                  otherwise returns the short label (such as "On").
+	 */
+	string from_USE_TYPE( const USE_TYPE&in input, bool enumName = false )
+	{
+		switch( input )
+		{
+			case USE_ON:
+				return ( enumName ? "USE_ON" : "On" );
+			case USE_SET:
+				return ( enumName ? "USE_SET" : "Set" );
+			case USE_TOGGLE:
+				return ( enumName ? "USE_TOGGLE" : "Toggle" );
+			case USE_KILL:
+				return ( enumName ? "USE_KILL" : "Kill" );
+			case USE_OFF:
+			default:
+				return ( enumName ? "USE_OFF" : "Off" );
+		}
+	}
 }

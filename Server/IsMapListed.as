@@ -24,52 +24,52 @@
 
 namespace Server
 {
-    /**
-    *   @brief Checks the current map name against a list of names and optional wildcards.
-    *   @param list Map names to check. Entries may contain a leading and/or trailing
-    *               '*' when wildcard matching is enabled.
-    *   @param allowWildcarding Whether to allow '*' as a prefix or suffix wildcard.
-    **/
-    bool IsMapListed( array<string>&in list, bool allowWildcarding = true )
-    {
-        bool returnValue = false;
+	/**
+	*   @brief Checks the current map name against a list of names and optional wildcards.
+	*   @param list Map names to check. Entries may contain a leading and/or trailing
+	*               '*' when wildcard matching is enabled.
+	*   @param allowWildcarding Whether to allow '*' as a prefix or suffix wildcard.
+	**/
+	bool IsMapListed( array<string>&in list, bool allowWildcarding = true )
+	{
+		bool returnValue = false;
 
-        string mapname = string( g_Engine.mapname );
+		string mapname = string( g_Engine.mapname );
 
-        if( list.find( mapname ) >= 0 )
-        {
-            returnValue = true;
-        }
-        else if( allowWildcarding )
-        {
-            for( uint ui = 0; ui < list.length(); ui++ )
-            {
-                string key = list[ ui ];
+		if( list.find( mapname ) >= 0 )
+		{
+			returnValue = true;
+		}
+		else if( allowWildcarding )
+		{
+			for( uint ui = 0; ui < list.length(); ui++ )
+			{
+				string key = list[ ui ];
 
-                if( key.IsEmpty() )
-                    continue;
+				if( key.IsEmpty() )
+					continue;
 
-                bool HasPrefix = ( key[0] == '*' );
-                bool HasSuffix = key.EndsWith( '*' );
+				bool HasPrefix = ( key[0] == '*' );
+				bool HasSuffix = key.EndsWith( '*' );
 
-                if( HasPrefix && HasSuffix && mapname.Find( key.SubString( 1, key.Length() - 2 ) ) != String::INVALID_INDEX )
-                {
-                    returnValue = true;
-                    break;
-                }
-                else if( HasPrefix && mapname.EndsWith( key.SubString( 1, String::INVALID_INDEX ) ) )
-                {
-                    returnValue = true;
-                    break;
-                }
-                else if( HasSuffix && mapname.StartsWith( key.SubString( 0, key.Length() - 1 ) ) )
-                {
-                    returnValue = true;
-                    break;
-                }
-            }
-        }
+				if( HasPrefix && HasSuffix && mapname.Find( key.SubString( 1, key.Length() - 2 ) ) != String::INVALID_INDEX )
+				{
+					returnValue = true;
+					break;
+				}
+				else if( HasPrefix && mapname.EndsWith( key.SubString( 1, String::INVALID_INDEX ) ) )
+				{
+					returnValue = true;
+					break;
+				}
+				else if( HasSuffix && mapname.StartsWith( key.SubString( 0, key.Length() - 1 ) ) )
+				{
+					returnValue = true;
+					break;
+				}
+			}
+		}
 
-        return false;
-    }
+		return false;
+	}
 }

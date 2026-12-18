@@ -24,19 +24,19 @@
 
 namespace String
 {
-    char find_delimiter( const string&in input, char delimiter )
-    {
-        if( delimiter == '' )
-        {
-            if( input.Find( ',' ) != String::INVALID_INDEX )
-            {
-                delimiter = ',';
-            }
-            else
-            {
-                delimiter = ' ';
-            }
-        }
-        return delimiter;
-    }
+	char find_delimiter( const string&in input, char delimiter )
+	{
+		if( delimiter == '' )
+		{
+			if( input.Find( ',' ) != String::INVALID_INDEX )
+			{
+				delimiter = ',';
+			}
+			else
+			{
+				delimiter = ' ';
+			}
+		}
+		return delimiter;
+	}
 }

@@ -24,27 +24,27 @@
 
 namespace Player
 {
-    /**
-    *   @brief Utility methods related to player's colormap variable.
-    **/
-    namespace Colormap
-    {
-        /**
-        *   @brief Gets the entity's bottom colormap component normalized to the range [0, 1].
-        *   @param entity Entity whose bottom colormap component is read.
-        **/
-        float Bottom( CBaseEntity@ entity )
-        {
-            return float( float( uint8( ( entity.pev.colormap & 0xFF00 ) >> 8 ) ) / 255.0f );
-        }
+	/**
+	*   @brief Utility methods related to player's colormap variable.
+	**/
+	namespace Colormap
+	{
+		/**
+		*   @brief Gets the entity's bottom colormap component normalized to the range [0, 1].
+		*   @param entity Entity whose bottom colormap component is read.
+		**/
+		float Bottom( CBaseEntity@ entity )
+		{
+			return float( float( uint8( ( entity.pev.colormap & 0xFF00 ) >> 8 ) ) / 255.0f );
+		}
 
-        /**
-        *   @brief Gets the entity's top colormap component normalized to the range [0, 1].
-        *   @param entity Entity whose top colormap component is read. If null.
-        **/
-        float Top( CBaseEntity@ entity )
-        {
-            return float( float( uint8( entity.pev.colormap & 0x00FF ) ) / 255.0f );
-        }
-    }
+		/**
+		*   @brief Gets the entity's top colormap component normalized to the range [0, 1].
+		*   @param entity Entity whose top colormap component is read. If null.
+		**/
+		float Top( CBaseEntity@ entity )
+		{
+			return float( float( uint8( entity.pev.colormap & 0x00FF ) ) / 255.0f );
+		}
+	}
 }

@@ -24,63 +24,63 @@
 
 namespace meta_api
 {
-    namespace json
-    {
-        namespace v2
-        {
-            namespace fmt
-            {
-                /// Converts the object to a dictionary of pure strings.
-                /// @param json The JSON object or array.
-                /// @param dict Receives the converted dictionary.
-                /// @param strict Require element values to match the target type when true.
-                /// @param nested does nested calls to this sae method when a json value is of type object or array.
-                bool ToStringDictionary( meta_api::json::v2::json@ json, dictionary@&out dict, bool strict = false, bool nested = false )
-                {
-                    if( json !is null )
-                    {
-                        switch( json.Type )
-                        {
-                            case meta_api::json::Type::Array:
-                            case meta_api::json::Type::Object:
-                            {
-                                @dict = {};
-                                uint length = json.Length();
+	namespace json
+	{
+		namespace v2
+		{
+			namespace fmt
+			{
+				/// Converts the object to a dictionary of pure strings.
+				/// @param json The JSON object or array.
+				/// @param dict Receives the converted dictionary.
+				/// @param strict Require element values to match the target type when true.
+				/// @param nested does nested calls to this sae method when a json value is of type object or array.
+				bool ToStringDictionary( meta_api::json::v2::json@ json, dictionary@&out dict, bool strict = false, bool nested = false )
+				{
+					if( json !is null )
+					{
+						switch( json.Type )
+						{
+							case meta_api::json::Type::Array:
+							case meta_api::json::Type::Object:
+							{
+								@dict = {};
+								uint length = json.Length();
 
-                                for( uint ui = 0; ui < length; ui++ )
-                                {
-                                    meta_api::json::v2::json@ value = json.opIndex(ui);
+								for( uint ui = 0; ui < length; ui++ )
+								{
+									meta_api::json::v2::json@ value = json.opIndex(ui);
 
-                                    switch( value.Type )
-                                    {
-                                        case meta_api::json::Type::Array:
-                                        case meta_api::json::Type::Object:
-                                        {
-                                            if( nested )
-                                            {
-                                                dictionary@ dict_child;
-                                                ToStringDictionary( value, dict_child, strict, nested );
-                                                dict[ value.Name ] = dict_child; // Make a copy.
-                                            }
-                                            continue;
-                                        }
-                                        case meta_api::json::Type::String:
-                                        case meta_api::json::Type::Float:
-                                        case meta_api::json::Type::Integer:
-                                        case meta_api::json::Type::Boolean:
-                                        {
-                                            dict[ value.Name ] = value.ToString();
-                                            continue;
-                                        }
-                                    }
-                                }
-                                return true;
-                            }
-                        }
-                    }
-                    return false;
-                }
-            } // fmt
-        } // v2
-    } // json
+									switch( value.Type )
+									{
+										case meta_api::json::Type::Array:
+										case meta_api::json::Type::Object:
+										{
+											if( nested )
+											{
+												dictionary@ dict_child;
+												ToStringDictionary( value, dict_child, strict, nested );
+												dict[ value.Name ] = dict_child; // Make a copy.
+											}
+											continue;
+										}
+										case meta_api::json::Type::String:
+										case meta_api::json::Type::Float:
+										case meta_api::json::Type::Integer:
+										case meta_api::json::Type::Boolean:
+										{
+											dict[ value.Name ] = value.ToString();
+											continue;
+										}
+									}
+								}
+								return true;
+							}
+						}
+					}
+					return false;
+				}
+			} // fmt
+		} // v2
+	} // json
 } // meta_api

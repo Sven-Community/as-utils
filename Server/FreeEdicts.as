@@ -24,21 +24,21 @@
 
 namespace Server
 {
-    int gpFreeEdictsOverhead = g_Engine.maxEntities - ( 10 * g_Engine.maxClients ) - 100;
+	int gpFreeEdictsOverhead = g_Engine.maxEntities - ( 10 * g_Engine.maxClients ) - 100;
 
-    /**
-     * @brief sven only has 8192 edicts at any given time
-     * So assume each player carries exactly 10 weapons, and then leave 100 slots free for various temporary things.
-     * you can update the @ref Server::gpFreeEdictsOverhead variable to change the calculation of free edicts:
-     * @code
-     * Server::gpFreeEdictsOverhead = g_Engine.maxEntities - ( 10 * g_Engine.maxClients ) - 100;
-     * @endcode
-     *
-     * @param overhead number of entities that should be free.
-     * @return whatever there's space in the server to spawn @p overhead amount of entities.
-     */
-    bool FreeEdicts( int overhead = 1 )
-    {
-        return ( g_EngineFuncs.NumberOfEntities() < gpFreeEdictsOverhead - overhead );
-    }
+	/**
+	 * @brief sven only has 8192 edicts at any given time
+	 * So assume each player carries exactly 10 weapons, and then leave 100 slots free for various temporary things.
+	 * you can update the @ref Server::gpFreeEdictsOverhead variable to change the calculation of free edicts:
+	 * @code
+	 * Server::gpFreeEdictsOverhead = g_Engine.maxEntities - ( 10 * g_Engine.maxClients ) - 100;
+	 * @endcode
+	 *
+	 * @param overhead number of entities that should be free.
+	 * @return whatever there's space in the server to spawn @p overhead amount of entities.
+	 */
+	bool FreeEdicts( int overhead = 1 )
+	{
+		return ( g_EngineFuncs.NumberOfEntities() < gpFreeEdictsOverhead - overhead );
+	}
 }
