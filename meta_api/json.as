@@ -1163,10 +1163,12 @@ namespace meta_api
 
 							if( shouldParsePairs )
 							{
-								while( pair.value_string.EndsWith( ' ' ) || pair.value_string.EndsWith( '\n' ) )
+								while( pair.value_string.EndsWith( ' ' ) || pair.value_string.EndsWith( '\t' ) || pair.value_string.EndsWith( '\n' ) || pair.value_string.EndsWith( '\r' ) )
 								{
 									pair.value_string.Trim( ' ' );
+									pair.value_string.Trim( '\t' );
 									pair.value_string.Trim( '\n' );
+									pair.value_string.Trim( '\r' );
 								}
 
 								if( pair.value_string.IsEmpty() && !value_is_string )
