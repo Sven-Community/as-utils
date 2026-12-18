@@ -31,69 +31,69 @@ namespace json
 {
 final class Expect
 {
-    string title;
-    bool Failed;
+	string title;
+	bool Failed;
 
-    /**
-    *   @brief Create and record the result of one JSON test.
-    *   @param title The test name shown in the result log.
-    *   @param expected The Boolean result the test is expected to produce.
-    *   @param condition The actual Boolean result being checked.
-    **/
-    Expect( string title, bool expected, bool condition )
-    {
-        this.title = title;
+	/**
+	*   @brief Create and record the result of one JSON test.
+	*   @param title The test name shown in the result log.
+	*   @param expected The Boolean result the test is expected to produce.
+	*   @param condition The actual Boolean result being checked.
+	**/
+	Expect( string title, bool expected, bool condition )
+	{
+		this.title = title;
 
-        if( condition != expected )
-        {
-            Failed = true;
-            GetLogger( tests::__TestingVersion__ ).error( "FAIL: {}\n", { title } );
-        }
-        else
-        {
-            GetLogger( tests::__TestingVersion__ ).info( "PASS: {}\n", { title } );
-        }
+		if( condition != expected )
+		{
+			Failed = true;
+			GetLogger( tests::__TestingVersion__ ).error( "FAIL: {}\n", { title } );
+		}
+		else
+		{
+			GetLogger( tests::__TestingVersion__ ).info( "PASS: {}\n", { title } );
+		}
 
-        tests::__Results__.insertLast(this);
-    }
+		tests::__Results__.insertLast(this);
+	}
 }
 
 // Implement the interface and call meta_api::json::tests::Register(this); to register your implementation.
 interface ITest
 {
-    /// Json version
-    const Version GetVersion();
-    /**
-        If any data of the following object is missing from your deserialization then assume the test failed and return false.
+	/// Json version
+	const Version GetVersion();
+	/**
+		If any data of the following object is missing from your deserialization then assume the test failed and return false.
 {
-    "null": null,
-    "integer": 1,
-    "float": 1.5,
-    "bool": true,
-    "string": "string",
-    "object":
-    {
-    },
-    "array":
-    [
-        null,
-        1,
-        1.5,
-        true,
-        false,
-        "string",
-        {},
-        []
-    ]
+	"null": null,
+	"integer": 1,
+	"float": 1.5,
+	"bool": true,
+	"string": "string",
+	"object":
+	{
+	},
+	"array":
+	[
+		null,
+		1,
+		1.5,
+		true,
+		false,
+		"string",
+		{},
+		[]
+	]
 }
-    */
-    /// @param serialized JSON input containing the values the implementation is expected to support.
-    bool DeserializeAllTypes( const string&in serialized );
-    // serialized could be anything invalid, this method is called for all the invalidation tests and should only return the object deserialization result
-    /// @param serialized JSON input to pass through the implementation's generic deserializer.
-    bool DeserializeGeneric( const string&in serialized );
-    // For your own tests initialize an Expect class passing up a title, the expected result and the conditional that should be equal to the expected
-    void AdditionalTests();
+	*/
+	/// @param serialized JSON input containing the values the implementation is expected to support.
+	bool DeserializeAllTypes( const string&in serialized );
+	// serialized could be anything invalid, this method is called for all the invalidation tests and should only return the object deserialization result
+	/// @param serialized JSON input to pass through the implementation's generic deserializer.
+	bool DeserializeGeneric( const string&in serialized );
+	// For your own tests initialize an Expect class passing up a title, the expected result and the conditional that should be equal to the expected
+	void AdditionalTests();
 }
 
 namespace tests
@@ -115,8 +115,8 @@ void Register( ITest@ test )
 {
 if( test is null )
 {
-    GetLogger( Version::Latest ).error( "Null test passed on meta_api::json::tests::Register( ITest@ )\n" );
-    return;
+	GetLogger( Version::Latest ).error( "Null test passed on meta_api::json::tests::Register( ITest@ )\n" );
+	return;
 }
 __Tests__.insertLast( test );
 } // void Register
@@ -179,31 +179,31 @@ array<Expect@> fails(0);
 array<Expect@> pass(0);
 for( uint ui = 0; ui < length; ui++ )
 {
-    auto result = __Results__[ui];
-    if( result.Failed )
-    {
-        __AllTestsFailed__++;
-        fails.insertLast(result);
-    }
-    else
-    {
-        __AllTestsPassed__++;
-        pass.insertLast(result);
-    }
-    __AllTestsTotal__++;
+	auto result = __Results__[ui];
+	if( result.Failed )
+	{
+		__AllTestsFailed__++;
+		fails.insertLast(result);
+	}
+	else
+	{
+		__AllTestsPassed__++;
+		pass.insertLast(result);
+	}
+	__AllTestsTotal__++;
 }
 if( fails.length() == 0 )
 {
-    GetLogger( __TestingVersion__ ).info( "===== All {} tests passed =====\n", { pass.length() } );
+	GetLogger( __TestingVersion__ ).info( "===== All {} tests passed =====\n", { pass.length() } );
 }
 else if( pass.length() == 0 )
 {
-    GetLogger( __TestingVersion__ ).error( "===== All {} tests failed =====\n", { fails.length() } );
+	GetLogger( __TestingVersion__ ).error( "===== All {} tests failed =====\n", { fails.length() } );
 }
 else
 {
-    GetLogger( __TestingVersion__ ).info( "===== Passed: {} =====\n", { pass.length() } );
-    GetLogger( __TestingVersion__ ).error( "===== Failed: {} =====\n", { fails.length() } );
+	GetLogger( __TestingVersion__ ).info( "===== Passed: {} =====\n", { pass.length() } );
+	GetLogger( __TestingVersion__ ).error( "===== Failed: {} =====\n", { fails.length() } );
 }
 
 GetLogger( __TestingVersion__ ).info( "===== All done! =====\n==================\n" );
@@ -217,8 +217,8 @@ __Results__.resize(0);
 void Start( ITest@ test )
 {
 if( test is null ) {
-    GetLogger( Version::Latest ).error( "Null test passed on meta_api::json::tests::Start( ITest@ )\n" );
-    return;
+	GetLogger( Version::Latest ).error( "Null test passed on meta_api::json::tests::Start( ITest@ )\n" );
+	return;
 }
 /*
 bool __META_INSTALLED__ = false;
@@ -227,7 +227,7 @@ __RunTests__( test, true );
 __META_INSTALLED__ = true;
 #endif
 if( !__META_INSTALLED__ ) {
-    GetLogger( test.GetVersion() ).info( "===== Skiping json tests for METAMOD as is not installed =====\n" );
+	GetLogger( test.GetVersion() ).info( "===== Skiping json tests for METAMOD as is not installed =====\n" );
 }
 */
 // If metamod is installed disable the support momentarly to test vanilla behaviour
@@ -244,12 +244,12 @@ void StartAll()
 {
 for( uint ui = 0; ui < __Tests__.length(); ui++ )
 {
-    auto ptr = __Tests__[ui];
+	auto ptr = __Tests__[ui];
 
-    if( ptr !is null )
-    {
-        Start( ptr );
-    }
+	if( ptr !is null )
+	{
+		Start( ptr );
+	}
 }
 GetLogger( Version::Latest ).info( """
 ========== TEST SUMMARY ==========
@@ -268,13 +268,13 @@ void Start( const Version&in version )
 {
 for( uint ui = 0; ui < __Tests__.length(); ui++ )
 {
-    auto ptr = __Tests__[ui];
+	auto ptr = __Tests__[ui];
 
-    if( ptr !is null && ptr.GetVersion() == version )
-    {
-        Start( ptr );
-        return;
-    }
+	if( ptr !is null && ptr.GetVersion() == version )
+	{
+		Start( ptr );
+		return;
+	}
 }
 GetLogger( version ).error( "Couldn't find a registered test interface for version {}\n", { version } );
 } // void Start

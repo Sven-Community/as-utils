@@ -33,5 +33,5 @@
 
 namespace mikk155
 {
-    const SemanticVersion Version( 1, 1, 0 );
+	const SemanticVersion Version( 1, 1, 0 );
 }

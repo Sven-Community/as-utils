@@ -24,57 +24,57 @@
 
 namespace Player
 {
-    int __LastMultiTouchIndex__ = 0;
+	int __LastMultiTouchIndex__ = 0;
 
-    void MultiTouchReset()
-    {
-        __LastMultiTouchIndex__ = 0;
-    }
+	void MultiTouchReset()
+	{
+		__LastMultiTouchIndex__ = 0;
+	}
 
-    /**
-    * @brief Return true for all valid players that are intersecting with @p other
-    *
-    * @param other entity that is being touch.
-    * @param player resulting player.
-    *
-    * If MultiTouch doesn't finish its iteration of all players and it's used again it will continue with the last player index:
-    * @code
-    * Entity::MultiTouchReset();
-    * @endcode
-    * Example:
-    * @code
-    * CBasePlayer@ player;
-    *
-    * while( Entity::MultiTouch( self, player ) )
-    * {
-    *   if( ( player.pev.button & IN_USE ) != 0 )
-    *   {
-    *       g_EntityFuncs.FireTargets( string( self.pev.target ), player, self, USE_TOGGLE );
-    *       Entity::MultiTouchReset();
-    *       break;
-    *   }
-    * }
-    * @endcode
-    */
-    bool MultiTouch( CBaseEntity@ other, CBasePlayer@&out player )
-    {
-        if( other !is null )
-        {
-            while( __LastMultiTouchIndex__ < g_Engine.maxClients )
-            {
-                __LastMultiTouchIndex__++;
-                auto entity = g_PlayerFuncs.FindPlayerByIndex(__LastMultiTouchIndex__);
+	/**
+	* @brief Return true for all valid players that are intersecting with @p other
+	*
+	* @param other entity that is being touch.
+	* @param player resulting player.
+	*
+	* If MultiTouch doesn't finish its iteration of all players and it's used again it will continue with the last player index:
+	* @code
+	* Entity::MultiTouchReset();
+	* @endcode
+	* Example:
+	* @code
+	* CBasePlayer@ player;
+	*
+	* while( Entity::MultiTouch( self, player ) )
+	* {
+	*   if( ( player.pev.button & IN_USE ) != 0 )
+	*   {
+	*       g_EntityFuncs.FireTargets( string( self.pev.target ), player, self, USE_TOGGLE );
+	*       Entity::MultiTouchReset();
+	*       break;
+	*   }
+	* }
+	* @endcode
+	*/
+	bool MultiTouch( CBaseEntity@ other, CBasePlayer@&out player )
+	{
+		if( other !is null )
+		{
+			while( __LastMultiTouchIndex__ < g_Engine.maxClients )
+			{
+				__LastMultiTouchIndex__++;
+				auto entity = g_PlayerFuncs.FindPlayerByIndex(__LastMultiTouchIndex__);
 
-                if( entity !is null && entity.IsConnected() && other.Intersects( entity ) )
-                {
-                    @player = entity;
-                    return true;
-                }
-            }
+				if( entity !is null && entity.IsConnected() && other.Intersects( entity ) )
+				{
+					@player = entity;
+					return true;
+				}
+			}
 
-            __LastMultiTouchIndex__ = 0;
-        }
+			__LastMultiTouchIndex__ = 0;
+		}
 
-        return false;
-    }
+		return false;
+	}
 }

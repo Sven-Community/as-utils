@@ -26,52 +26,52 @@
 
 namespace String
 {
-    /**
-     * Parses a string into a three-dimensional vector.
-     *
-     * @param input Text containing the x, y, and z components.
-     * @param delimiter Character separating the components. When '' empty, a comma is
-     *                  chosen if present in input; otherwise a space is used.
-     */
-    Vector to_Vector( const string&in input, char delimiter = ' ' )
-    {
-        Vector vec;
-        g_Utility.StringToVector( vec, input, find_delimiter(input, delimiter) );
-        return vec;
-    }
+	/**
+	 * Parses a string into a three-dimensional vector.
+	 *
+	 * @param input Text containing the x, y, and z components.
+	 * @param delimiter Character separating the components. When '' empty, a comma is
+	 *                  chosen if present in input; otherwise a space is used.
+	 */
+	Vector to_Vector( const string&in input, char delimiter = ' ' )
+	{
+		Vector vec;
+		g_Utility.StringToVector( vec, input, find_delimiter(input, delimiter) );
+		return vec;
+	}
 
-    /**
-     * Formats a three-dimensional vector as three components separated by a character.
-     *
-     * @param input Vector whose x, y, and z components are formatted.
-     * @param delimiter Character placed between adjacent components. Defaults to a space.
-     * @param makeRound When true makes a integer conversion on each vector component
-     */
-    string from_Vector( const Vector&in input, const char&in delimiter = ' ', bool makeRound = false )
-    {
-        string strDelimiter = delimiter;
+	/**
+	 * Formats a three-dimensional vector as three components separated by a character.
+	 *
+	 * @param input Vector whose x, y, and z components are formatted.
+	 * @param delimiter Character placed between adjacent components. Defaults to a space.
+	 * @param makeRound When true makes a integer conversion on each vector component
+	 */
+	string from_Vector( const Vector&in input, const char&in delimiter = ' ', bool makeRound = false )
+	{
+		string strDelimiter = delimiter;
 
-        string output;
-        if( makeRound )
-        {
-            snprintf( output, "%1%2%3%4%5", int(input.x), strDelimiter, int(input.y), strDelimiter, int(input.z) );
-        }
-        else
-        {
-            snprintf( output, "%1%2%3%4%5", input.x, strDelimiter, input.y, strDelimiter, input.z );
-        }
-        return output;
-    }
+		string output;
+		if( makeRound )
+		{
+			snprintf( output, "%1%2%3%4%5", int(input.x), strDelimiter, int(input.y), strDelimiter, int(input.z) );
+		}
+		else
+		{
+			snprintf( output, "%1%2%3%4%5", input.x, strDelimiter, input.y, strDelimiter, input.z );
+		}
+		return output;
+	}
 
-    /**
-     * Formats a three-dimensional vector as three components separated by a character.
-     *
-     * @param input Vector whose x, y, and z components are formatted.
-     * @param delimiter Character placed between adjacent components. Defaults to a space.
-     * @param makeRound When true makes a integer conversion on each vector component
-     */
-    string from_Vector( const Vector&in input, bool makeRound, const char&in delimiter = ' ' )
-    {
-        return from_Vector( input, delimiter, makeRound );
-    }
+	/**
+	 * Formats a three-dimensional vector as three components separated by a character.
+	 *
+	 * @param input Vector whose x, y, and z components are formatted.
+	 * @param delimiter Character placed between adjacent components. Defaults to a space.
+	 * @param makeRound When true makes a integer conversion on each vector component
+	 */
+	string from_Vector( const Vector&in input, bool makeRound, const char&in delimiter = ' ' )
+	{
+		return from_Vector( input, delimiter, makeRound );
+	}
 }

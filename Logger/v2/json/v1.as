@@ -34,120 +34,120 @@
 
 namespace Logger
 {
-    namespace json
-    {
-        /**
-         * @brief JSON v1 based logger configuration helpers.
-         */
-        namespace v1
-        {
-            /**
-             * @brief Builds the schema properties for all registered loggers.
-             * @return A dictionary containing logger configuration properties.
-             */
-            dictionary@ __get_properties__()
-            {
-                dictionary@ properties = {};
+	namespace json
+	{
+		/**
+		 * @brief JSON v1 based logger configuration helpers.
+		 */
+		namespace v1
+		{
+			/**
+			 * @brief Builds the schema properties for all registered loggers.
+			 * @return A dictionary containing logger configuration properties.
+			 */
+			dictionary@ __get_properties__()
+			{
+				dictionary@ properties = {};
 
-                Logger::Iterator it;
-                Logger@ logger;
+				Logger::Iterator it;
+				Logger@ logger;
 
-                while( it.Next( logger ) )
-                {
-                    dictionary@ levels = {};
+				while( it.Next( logger ) )
+				{
+					dictionary@ levels = {};
 
-                    int idx = 0;
-                    Logger::Level@ level;
+					int idx = 0;
+					Logger::Level@ level;
 
-                    string labelName = logger.name.IsEmpty() ? "global" : logger.name;
+					string labelName = logger.name.IsEmpty() ? "global" : logger.name;
 
-                    while( ( @level = logger.GetLevel(idx++) ) !is null )
-                    {
-                        dictionary@ curData = {
-                            { "type", "boolean" },
-                            { "description", "State for logger level \"" + level.name + "\"" },
-                            { "default", level.active }
-                        };
+					while( ( @level = logger.GetLevel(idx++) ) !is null )
+					{
+						dictionary@ curData = {
+							{ "type", "boolean" },
+							{ "description", "State for logger level \"" + level.name + "\"" },
+							{ "default", level.active }
+						};
 
-                        @levels[ level.name ] = curData;
-                    }
+						@levels[ level.name ] = curData;
+					}
 
-                    dictionary property = {
-                        { "type", "object" },
-                        { "unevaluatedProperties", false },
-                        { "title", "Logging settings" },
-                        { "description", "Default state for log levels of \"" + labelName + "\"" },
-                        { "properties", levels }
-                    };
-                    @properties[ labelName ] = property;
-                }
+					dictionary property = {
+						{ "type", "object" },
+						{ "unevaluatedProperties", false },
+						{ "title", "Logging settings" },
+						{ "description", "Default state for log levels of \"" + labelName + "\"" },
+						{ "properties", levels }
+					};
+					@properties[ labelName ] = property;
+				}
 
-                return properties;
-            }
+				return properties;
+			}
 
-            /**
-             * @brief Builds the complete logger configuration schema.
-             * @return A dictionary containing the JSON v1 schema.
-             */
-            dictionary@ schema()
-            {
-                return {
-                    { "type", "object" },
-                    { "unevaluatedProperties", false },
-                    { "title", "Logging settings" },
-                    { "description", "Default state for different loggers." },
-                    { "properties", __get_properties__() }
-                };
-            }
+			/**
+			 * @brief Builds the complete logger configuration schema.
+			 * @return A dictionary containing the JSON v1 schema.
+			 */
+			dictionary@ schema()
+			{
+				return {
+					{ "type", "object" },
+					{ "unevaluatedProperties", false },
+					{ "title", "Logging settings" },
+					{ "description", "Default state for different loggers." },
+					{ "properties", __get_properties__() }
+				};
+			}
 
-            /**
-             * @brief Applies logger level states from JSON text or a file.
-             * @param obj JSON text or a recognized JSON filename.
-             */
-            void configure( const string&in obj )
-            {
-                dictionary@ obj2;
-                meta_api::json::v1::Deserialize( obj, @obj2 );
-                configure( obj2 );
-            }
+			/**
+			 * @brief Applies logger level states from JSON text or a file.
+			 * @param obj JSON text or a recognized JSON filename.
+			 */
+			void configure( const string&in obj )
+			{
+				dictionary@ obj2;
+				meta_api::json::v1::Deserialize( obj, @obj2 );
+				configure( obj2 );
+			}
 
-            /**
-             * @brief Applies logger level states from a dictionary.
-             * @param obj Dictionary containing logger names and level states.
-             */
-            void configure( dictionary@ obj )
-            {
-                if( obj is null )
-                    return;
+			/**
+			 * @brief Applies logger level states from a dictionary.
+			 * @param obj Dictionary containing logger names and level states.
+			 */
+			void configure( dictionary@ obj )
+			{
+				if( obj is null )
+					return;
 
-                Logger::Iterator it;
-                Logger@ logger;
+				Logger::Iterator it;
+				Logger@ logger;
 
-                while( it.Next( logger ) )
-                {
-                    string objName = ( logger.name.IsEmpty() ? "global" : logger.name );
+				while( it.Next( logger ) )
+				{
+					string objName = ( logger.name.IsEmpty() ? "global" : logger.name );
 
-                    dictionary@ loggerObject;
+					dictionary@ loggerObject;
 
-                    if( !obj.get( objName, @loggerObject ) || loggerObject is null )
-                        continue;
+					if( !obj.get( objName, @loggerObject ) || loggerObject is null )
+						continue;
 
-                    const array<string>@ levelNames = loggerObject.getKeys();
-                    const uint length = levelNames.length();
+					const array<string>@ levelNames = loggerObject.getKeys();
+					const uint length = levelNames.length();
 
-                    for( uint ui = 0; ui < length; ui++ )
-                    {
-                        string levelName = levelNames[ui];
-                        bool state = bool( loggerObject[ levelName ] );
-                        Logger::Level@ level = logger.GetLevel( levelName );
+					for( uint ui = 0; ui < length; ui++ )
+					{
+						string levelName = levelNames[ui];
+						bool state = bool( loggerObject[ levelName ] );
+						Logger::Level@ level = logger.GetLevel( levelName );
 
-                        if( level !is null )
-                        {
-                            level.active = state;
-                        }
-                    }
-                }
-            }
-        }
-    }
+						if( level !is null )
+						{
+							level.active = state;
+						}
+					}
+				}
+			}
+		}
+	}
 }

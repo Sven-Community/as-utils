@@ -24,31 +24,31 @@
 
 namespace Server
 {
-    /**
-     * Checks whether a server plugin with the given name is loaded.
-     *
-     * @param pluginName Plugin name to search for.
-     * @param caseSensitive Whether the name must match letter case exactly. Defaults to false.
-     */
-    bool IsPluginInstalled( const string&in pluginName, bool caseSensitive = false )
-    {
-        array<string>@ pluginList = g_PluginManager.GetPluginList();
+	/**
+	 * Checks whether a server plugin with the given name is loaded.
+	 *
+	 * @param pluginName Plugin name to search for.
+	 * @param caseSensitive Whether the name must match letter case exactly. Defaults to false.
+	 */
+	bool IsPluginInstalled( const string&in pluginName, bool caseSensitive = false )
+	{
+		array<string>@ pluginList = g_PluginManager.GetPluginList();
 
-        if( caseSensitive )
-        {
-            return ( pluginList.find( pluginName ) >= 0 );
-        }
+		if( caseSensitive )
+		{
+			return ( pluginList.find( pluginName ) >= 0 );
+		}
 
-        string pluginName_lowercase =  pluginName;
-        pluginName_lowercase.ToLowercase();
+		string pluginName_lowercase =  pluginName;
+		pluginName_lowercase.ToLowercase();
 
-        for( uint ui = 0; ui < pluginList.length(); ui++ )
-        {
-            if( pluginList[ui].ToLowercase() == pluginName_lowercase )
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+		for( uint ui = 0; ui < pluginList.length(); ui++ )
+		{
+			if( pluginList[ui].ToLowercase() == pluginName_lowercase )
+			{
+				return true;
+			}
+		}
+		return false;
+	}
 }

@@ -32,102 +32,102 @@
  * inherit the mixins they need, keeping their instance size and reset cost low.
  */
 class Entity :
-    Handle,
-    Handle::ASMEdict,
-    Handle::ASMEntvars,
-    Handle::ASMScriptEntity,
-    Handle::ASMDelay,
-    Handle::ASMAnimating,
-    Handle::ASMToggle,
-    Handle::ASMMonster,
-    Handle::ASMPlayer,
-    Handle::ASMGrenade,
-    Handle::ASMCineMonster,
-    Handle::ASMPlayerItem,
-    Handle::ASMPlayerWeapon,
-    Handle::ASMPlayerAmmo,
-    Handle::ASMButton,
-    Handle::ASMDoor,
-    Handle::ASMItem,
-    Handle::ASMItemInventory,
-    Handle::ASMSprite,
-    Handle::ASMPathTrack,
-    Handle::ASMTank,
-    Handle::ASMGib,
-    Handle::ASMBeam,
-    Handle::ASMLaser
+	Handle,
+	Handle::ASMEdict,
+	Handle::ASMEntvars,
+	Handle::ASMScriptEntity,
+	Handle::ASMDelay,
+	Handle::ASMAnimating,
+	Handle::ASMToggle,
+	Handle::ASMMonster,
+	Handle::ASMPlayer,
+	Handle::ASMGrenade,
+	Handle::ASMCineMonster,
+	Handle::ASMPlayerItem,
+	Handle::ASMPlayerWeapon,
+	Handle::ASMPlayerAmmo,
+	Handle::ASMButton,
+	Handle::ASMDoor,
+	Handle::ASMItem,
+	Handle::ASMItemInventory,
+	Handle::ASMSprite,
+	Handle::ASMPathTrack,
+	Handle::ASMTank,
+	Handle::ASMGib,
+	Handle::ASMBeam,
+	Handle::ASMLaser
 {
-    Entity()
-    {
-    }
+	Entity()
+	{
+	}
 
-    Entity( Entity&in handle )
-    {
-        this.SetEntity( handle.toHandle );
-    }
+	Entity( Entity&in handle )
+	{
+		this.SetEntity( handle.toHandle );
+	}
 
-    Entity( CBaseEntity@ handle )
-    {
-        this.SetEntity( handle );
-    }
+	Entity( CBaseEntity@ handle )
+	{
+		this.SetEntity( handle );
+	}
 
-    Entity( edict_t@ handle )
-    {
-        this.SetEntity( g_EntityFuncs.Instance( handle ) );
-    }
+	Entity( edict_t@ handle )
+	{
+		this.SetEntity( g_EntityFuncs.Instance( handle ) );
+	}
 
-    Entity( int handle )
-    {
-        this.SetEntity( g_EntityFuncs.Instance( handle ) );
-    }
+	Entity( int handle )
+	{
+		this.SetEntity( g_EntityFuncs.Instance( handle ) );
+	}
 
-    Entity( EHandle handle )
-    {
-        this.SetEntity( handle );
-    }
+	Entity( EHandle handle )
+	{
+		this.SetEntity( handle );
+	}
 
-    bool opEquals( Entity@&in other )
-    {
-        CBaseEntity@ otherEntity = null;
+	bool opEquals( Entity@&in other )
+	{
+		CBaseEntity@ otherEntity = null;
 
-        if( other !is null )
-        {
-            @otherEntity = other.toEntity;
-        }
+		if( other !is null )
+		{
+			@otherEntity = other.toEntity;
+		}
 
-        CBaseEntity@ thisEntity = this.toEntity;
+		CBaseEntity@ thisEntity = this.toEntity;
 
-        return ( otherEntity !is null && thisEntity !is null && otherEntity is thisEntity );
-    }
+		return ( otherEntity !is null && thisEntity !is null && otherEntity is thisEntity );
+	}
 
-    /**
-     * @brief Clean up all handles for reuse.
-     */
-    void Clear()
-    {
-        Handle::Clear();
-        @this.m_edict = null;
-        @this.m_entvars = null;
-        @this.m_ScriptClass = null;
-        @this.m_CBaseDelay = null;
-        @this.m_CBaseAnimating = null;
-        @this.m_CBaseToggle = null;
-        @this.m_CBaseMonster = null;
-        @this.m_CBasePlayer = null;
-        @this.m_Grenade = null;
-        @this.m_CBaseCineMonster = null;
-        @this.m_CBasePlayerItem = null;
-        @this.m_CBasePlayerWeapon = null;
-        @this.m_CBasePlayerAmmo = null;
-        @this.m_CBaseButton = null;
-        @this.m_CBaseDoor = null;
-        @this.m_Item = null;
-        @this.m_ItemInventory = null;
-        @this.m_Sprite = null;
-        @this.m_PathTrack = null;
-        @this.m_CBaseTank = null;
-        @this.m_Gib = null;
-        @this.m_Beam = null;
-        @this.m_Laser = null;
-    }
+	/**
+	 * @brief Clean up all handles for reuse.
+	 */
+	void Clear()
+	{
+		Handle::Clear();
+		@this.m_edict = null;
+		@this.m_entvars = null;
+		@this.m_ScriptClass = null;
+		@this.m_CBaseDelay = null;
+		@this.m_CBaseAnimating = null;
+		@this.m_CBaseToggle = null;
+		@this.m_CBaseMonster = null;
+		@this.m_CBasePlayer = null;
+		@this.m_Grenade = null;
+		@this.m_CBaseCineMonster = null;
+		@this.m_CBasePlayerItem = null;
+		@this.m_CBasePlayerWeapon = null;
+		@this.m_CBasePlayerAmmo = null;
+		@this.m_CBaseButton = null;
+		@this.m_CBaseDoor = null;
+		@this.m_Item = null;
+		@this.m_ItemInventory = null;
+		@this.m_Sprite = null;
+		@this.m_PathTrack = null;
+		@this.m_CBaseTank = null;
+		@this.m_Gib = null;
+		@this.m_Beam = null;
+		@this.m_Laser = null;
+	}
 }

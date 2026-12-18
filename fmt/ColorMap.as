@@ -26,67 +26,67 @@
 
 class ColorMap
 {
-    HueColor Top;
-    HueColor Bottom;
+	HueColor Top;
+	HueColor Bottom;
 
-    HueColor& FromBottom( int colormap )
-    {
-        this.Bottom = float( float( uint8( ( colormap & 0xFF00 ) >> 8 ) ) / 255.0f );
-        return this.Bottom;
-    }
+	HueColor& FromBottom( int colormap )
+	{
+		this.Bottom = float( float( uint8( ( colormap & 0xFF00 ) >> 8 ) ) / 255.0f );
+		return this.Bottom;
+	}
 
-    HueColor& FromTop( int colormap )
-    {
-        this.Top = float( float( uint8( colormap & 0x00FF ) ) / 255.0f );
-        return this.Top;
-    }
+	HueColor& FromTop( int colormap )
+	{
+		this.Top = float( float( uint8( colormap & 0x00FF ) ) / 255.0f );
+		return this.Top;
+	}
 
-    int ToColormap() const
-    {
-        return int( int( this.Bottom.Color * 255.0f ) << 8 ) | int( this.Top.Color * 255.0f );
-    }
+	int ToColormap() const
+	{
+		return int( int( this.Bottom.Color * 255.0f ) << 8 ) | int( this.Top.Color * 255.0f );
+	}
 
-    int opConv() const
-    {
-        return this.ToColormap();
-    }
+	int opConv() const
+	{
+		return this.ToColormap();
+	}
 
-    ColorMap() {}
+	ColorMap() {}
 
-    void opAssign( ColorMap&in colormap )
-    {
-        this.Top = colormap.Top;
-        this.Bottom = colormap.Bottom;
-    }
+	void opAssign( ColorMap&in colormap )
+	{
+		this.Top = colormap.Top;
+		this.Bottom = colormap.Bottom;
+	}
 
-    void opAssign( int colormap )
-    {
-        this.FromBottom( colormap );
-        this.FromTop( colormap );
-    }
+	void opAssign( int colormap )
+	{
+		this.FromBottom( colormap );
+		this.FromTop( colormap );
+	}
 
-    ColorMap( int colormap )
-    {
-        this.opAssign( colormap );
-    }
+	ColorMap( int colormap )
+	{
+		this.opAssign( colormap );
+	}
 
-    void opAssign( entvars_t@ pev )
-    {
-        this.opAssign( pev.colormap );
-    }
+	void opAssign( entvars_t@ pev )
+	{
+		this.opAssign( pev.colormap );
+	}
 
-    ColorMap( entvars_t@ pev )
-    {
-        this.opAssign( pev );
-    }
+	ColorMap( entvars_t@ pev )
+	{
+		this.opAssign( pev );
+	}
 
-    void opAssign( CBaseEntity@ entity )
-    {
-        this.opAssign( entity.pev );
-    }
+	void opAssign( CBaseEntity@ entity )
+	{
+		this.opAssign( entity.pev );
+	}
 
-    ColorMap( CBaseEntity@ entity )
-    {
-        this.opAssign( entity );
-    }
+	ColorMap( CBaseEntity@ entity )
+	{
+		this.opAssign( entity );
+	}
 }

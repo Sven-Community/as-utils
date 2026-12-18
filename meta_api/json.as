@@ -26,1273 +26,1275 @@
 
 namespace meta_api
 {
-    namespace json
-    {
+	namespace json
+	{
 #if METAMOD_PLUGIN_ASLP
-        // Set to false for testing vanilla behaviour. so we don't need to restart with metamod off.
-        bool __METAMOD__ = true;
+		// Set to false for testing vanilla behaviour. so we don't need to restart with metamod off.
+		bool __METAMOD__ = true;
 #endif
 
-        enum Version
-        {
-            Undefined = 0,
-            V1 = 1,
-            V2
-        };
-
-        const Logger@ GetLogger( Version version )
-        {
-            return Logger::Shared( "JSON v" + int(version) );
-        }
-
-        enum Error
-        {
-            OK = 0,
-            FILE_NOT_FOUND,
-            SYNTAX_ERROR,
-            EMPTY_INPUT
-        };
-
-        /// Latest available version
-        const Version Latest = Version::V2;
-
-        // Console output temporal buffer
-        string cout;
-
-        // Set to true for displaying debug messages
-        bool debug = false;
-
-        /**
-        *   @brief return whatever str is a valid file name and formats the output filename
-        *   IsCache: if true the path is at the store/ folder
-        *   @param str The JSON path to validate; recognized scripts and module prefixes are removed from this input.
-        *   @param filename Receives the normalized script path when the input is a JSON filename.
-        *   @param IsCache Set to true to place the normalized path under the module's store directory.
-        **/
-        bool GetFilename( string&in str, string&out filename, bool IsCache = false )
-        {
-            if( str.EndsWith( ".json" ) )
-            {
-                bool isPlugin = ( g_Module.GetModuleName() != "MapModule" );
-                string moduleFolder = ( isPlugin ? "plugins/" : "maps/" );
-
-                if( str.StartsWith( "scripts/" ) )
-                {
-                    str = str.SubString(8);
-                }
-
-                if( str.StartsWith( moduleFolder ) )
-                {
-                    str = str.SubString( moduleFolder.Length() );
-                }
-
-                snprintf( filename, "scripts/%1%2%3", moduleFolder, ( IsCache ? "store/" : String::EMPTY_STRING ), str );
-
-                return true;
-            }
-
-            return false;
-        }
-
-        // This is not meant to be useable but for storing an existent but null value in json.
-        enum Null { Null = 0 };
-
-        /// Type of value
-        // DO NOT MODIFY ORDERING! METAMOD IDENTIFY THEM THAT WAY!
-        enum Type
-        {
-            Undefined = 0,
-            Handle,
-            String,
-            Float,
-            Integer,
-            Boolean,
-            Object,
-            Array,
-            Null
-        };
-
-        namespace Type
-        {
-            /**
-            *   @brief Convert a JSON value type to its display name.
-            *   @param type The JSON value type to convert.
-            **/
-            const string& ToString( const meta_api::json::Type&in type )
-            {
-                switch( type )
-                {
-                    case meta_api::json::Type::Handle: return "Handle";
-                    case meta_api::json::Type::String: return "String";
-                    case meta_api::json::Type::Float: return "Float";
-                    case meta_api::json::Type::Integer: return "Integer";
-                    case meta_api::json::Type::Boolean: return "Boolean";
-                    case meta_api::json::Type::Object: return "Object";
-                    case meta_api::json::Type::Array: return "Array";
-                    case meta_api::json::Type::Null: return "Null";
-                }
-                return "Undefined";
-            }
-
-            /**
-            *   @brief Convert a type name to its JSON value type.
-            *   @param type The type name to parse; it is converted to lowercase during parsing.
-            **/
-            Type FromString( string&in type )
-            {
-                type.ToLowercase();
-                if( type == "object" )
-                    return Type::Object;
-                if( type == "array" )
-                    return Type::Array;
-                if( type == "string" )
-                    return Type::String;
-                if( type == "integer" )
-                    return Type::Integer;
-                if( type == "float" || type == "number" )
-                    return Type::Float;
-                if( type == "boolean" || type == "bool" )
-                    return Type::Boolean;
-                if( type == "null" )
-                    return Type::Null;
-                if( type == "handle" )
-                    return Type::Handle;
-                return Type::Undefined;
-            }
-        }
-
-        namespace parser
-        {
-            /// Represents a key-value pair. type defines in what "value_" the value is stored
-            // DO NOT MODIFY NAMES! METAMOD IDENTIFY THEM THAT WAY!
-            class KeyValuePair
-            {
-                string key;
-                meta_api::json::Type type;
-                string value_string;
-                int value_int;
-                float value_float;
-                bool value_bool;
-
-                void clear()
-                {
-                    this.key.Clear();
-                    this.value_string.Clear();
-                    this.type = meta_api::json::Type::Undefined;
-                    this.value_float = 0.0f;
-                    this.value_int = 0;
-                    this.value_bool = false;
-                }
-            }
-
-            abstract class Parser
-            {
-                // -TODO Move methods meant to be overrided to interface: https://github.com/anjo76/angelscript/issues/68
-
-                protected
-                    uint error = 0;
-
-                /// Return whatever all is been parsed with no issues
-                const bool get_Ok() const {
-                    return ( this.error == 0 );
-                }
-
-                // Parser version.
-                const meta_api::json::Version GetVersion() const { return meta_api::json::Version::Undefined; }
-
-            }
-
-            enum Indentation
-            {
-                /// Everything together, no spaces or new lines, hard to read faster to parse.
-                AllTogether = -1,
-                /// Zero spaces but everything goes on a new line
-                NoIndentation,
-                /// A single space for each object
-                OneSpace,
-                /// One tab (\t) space for each object
-                OneTabSpace,
-            };
-
-            enum Style
-            {
-                /// Each opening of array/object ("{" and "[") goes on their own line
-                AllMan = 0,
-                /// Each opening of array/object ("{" and "[") goes after the value's colon (":")
-                KandR
-            };
-
-            /**
-            *   @brief Escape JSON special characters in a string.
-            *   @param str The string to escape; it is modified in place.
-            *   @param add_quotation Set to true to surround the escaped string with quotation marks.
-            **/
-            // -TODO iterate to see something isn't actually escaped
-            string EscapeSequences( string&in str, bool add_quotation = false )
-            {
-                str.Replace( "\\", "\\\\" );
-                str.Replace( "\"", "\\\"" );
-                str.Replace( "\n", "\\n" );
-                str.Replace( "\r", "\\r" );
-                str.Replace( "\t", "\\t" );
-                if( add_quotation )
-                    snprintf( str, "\"%1\"", str );
-                return str;
-            }
-
-            /// Serializer class.
-            final class Serializer : Parser
-            {
-                private
-                    string m_Buffer;
-                private
-                    meta_api::json::parser::Indentation m_Indents = meta_api::json::parser::Indentation::AllTogether;
-                private
-                    meta_api::json::parser::Style m_Style = meta_api::json::parser::Style::AllMan;
-                private
-                    meta_api::json::Type m_Type = meta_api::json::Type::Object;
-                private
-                    string m_Filename;
-                private
-                    uint m_Depth = 1;
-
-                private
-                    meta_api::json::Version version;
-
-                const meta_api::json::Version GetVersion() const override { return this.version; }
-
-                /// @param type The JSON type of the nested object or array serializer.
-                Serializer@ Object( const meta_api::json::Type&in type )
-                {
-                    return Serializer( this.m_Depth + 1, String::EMPTY_STRING, type, this.m_Style, this.m_Indents, this.GetVersion() );
-                }
-
-                /**
-                *   @brief Create a serializer for a JSON object or array.
-                *   @param depth The nesting depth used to produce indentation.
-                *   @param filename Optional destination filename; an empty string keeps output in memory.
-                *   @param type The root JSON type to serialize; only objects and arrays are supported.
-                *   @param style The placement style for nested object and array delimiters.
-                *   @param indents The indentation mode used to format serialized output.
-                *   @param version The JSON API version associated with this serializer.
-                **/
-                Serializer(
-                    uint depth,
-                    const string&in filename,
-                    const meta_api::json::Type&in type,
-                    const meta_api::json::parser::Style&in style,
-                    const meta_api::json::parser::Indentation&in indents,
-                    const meta_api::json::Version&in version
-                )
-                {
-                    this.m_Depth = depth;
-                    this.m_Indents = indents;
-                    this.m_Style = style;
-                    this.m_Filename = filename;
-                    this.version = version;
-
-                    if( this.m_Indents == meta_api::json::parser::Indentation::AllTogether && this.m_Style != meta_api::json::parser::Style::KandR )
-                    {
-                        if( depth == 0 )
-                        {
-                            GetLogger( this.GetVersion() ).info( "Only Style::KandR is supported when Indentation::AllTogether. Enforcing Style::KandR...\n" );
-                        }
-
-                        this.m_Style = meta_api::json::parser::Style::KandR;
-                    }
-
-                    if( this.m_Depth > 1 )
-                    {
-                        if( this.m_Style == meta_api::json::parser::Style::AllMan && this.m_Indents != meta_api::json::parser::Indentation::AllTogether )
-                            this.m_Buffer.opAddAssign( '\n' );
-
-                        switch( this.m_Indents )
-                        {
-                            case meta_api::json::parser::Indentation::OneSpace:
-                            {
-                                for( uint ui = 0; ui < this.m_Depth; ui++ )
-                                    this.m_Buffer.opAddAssign( ' ' );
-                                break;
-                            }
-                            case meta_api::json::parser::Indentation::OneTabSpace:
-                            {
-                                for( uint ui = 0; ui < this.m_Depth; ui++ )
-                                    this.m_Buffer.opAddAssign( '\t' );
-                                break;
-                            }
-                            case meta_api::json::parser::Indentation::NoIndentation:
-                            case meta_api::json::parser::Indentation::AllTogether:
-                            default:
-                            {
-                                break;
-                            }
-                        }
-                    }
-
-                    switch( type )
-                    {
-                        case meta_api::json::Type::Array:
-                        {
-                            this.m_Buffer.opAddAssign( '[' );
-                            this.m_Type = type;
-                            break;
-                        }
-                        case meta_api::json::Type::Object:
-                        {
-                            this.m_Buffer.opAddAssign( '{' );
-                            this.m_Type = type;
-                            break;
-                        }
-                        default:
-                        {
-                            GetLogger( this.GetVersion() ).error( "Can not instantiate a Serializer with other than Array or Object!\n" );
-                            this.error++;
-                            break;
-                        }
-                    }
-                }
-
-                string Serialize()
-                {
-                    switch( this.m_Indents )
-                    {
-                        case meta_api::json::parser::Indentation::NoIndentation:
-                        {
-                            this.m_Buffer.opAddAssign( '\n' );
-                            break;
-                        }
-                        case meta_api::json::parser::Indentation::OneSpace:
-                        {
-                            this.m_Buffer.opAddAssign( '\n' );
-                            for( uint ui = 0; this.m_Depth > 1 && ui < this.m_Depth; ui++ )
-                                this.m_Buffer.opAddAssign( ' ' );
-                            break;
-                        }
-                        case meta_api::json::parser::Indentation::OneTabSpace:
-                        {
-                            this.m_Buffer.opAddAssign( '\n' );
-                            for( uint ui = 0; this.m_Depth > 1 && ui < this.m_Depth; ui++ )
-                                this.m_Buffer.opAddAssign( '\t' );
-                            break;
-                        }
-                        case meta_api::json::parser::Indentation::AllTogether:
-                        default:
-                        {
-                            break;
-                        }
-                    }
-
-                    switch( this.m_Type )
-                    {
-                        case meta_api::json::Type::Array:
-                        {
-                            this.m_Buffer.opAddAssign( ']' );
-                            break;
-                        }
-                        case meta_api::json::Type::Object:
-                        {
-                            this.m_Buffer.opAddAssign( '}' );
-                            break;
-                        }
-                    }
-
-                    // Write to a file
-                    if( !this.m_Filename.IsEmpty() )
-                    {
-                        if( !this.m_Filename.EndsWith( ".json" ) )
-                            this.m_Filename.opAddAssign( ".json" );
-
-                        if( meta_api::json::GetFilename( this.m_Filename, this.m_Filename ) )
-                        {
-                            // Any errors? Then write a empty object ONLY if the file doesn't exists already.
-                            if( !this.Ok )
-                            {
-                                File@ fstream = g_FileSystem.OpenFile( this.m_Filename, OpenFile::READ );
-
-                                if( fstream is null )
-                                {
-                                    @fstream = g_FileSystem.OpenFile( this.m_Filename, OpenFile::WRITE );
-
-                                    if( fstream !is null && fstream.IsOpen() )
-                                    {
-                                        fstream.Write( "{}" );
-                                        fstream.Close();
-                                    }
-                                }
-                                return String::EMPTY_STRING;
-                            }
-
-                            File@ file = g_FileSystem.OpenFile( this.m_Filename, OpenFile::WRITE );
-
-                            if( file !is null && file.IsOpen() )
-                            {
-                                file.Write( this.m_Buffer );
-                                file.Close();
-                                return this.m_Buffer;
-                            }
-                        }
-
-                        GetLogger( this.GetVersion() ).error( "Couldn't serialize content to file \"{}\"\n", { this.m_Filename } );
-                        return String::EMPTY_STRING;
-                    }
-
-                    if( !this.Ok )
-                    {
-                        GetLogger( this.GetVersion() ).error( "Couldn't serialize content for \"{}\"\n", { g_Module.GetModuleName() } );
-                        return String::EMPTY_STRING;
-                    }
-
-                    return this.m_Buffer;
-                }
-
-                private
-                    bool m_HasAnyKey = false;
-
-                /**
-                *   @brief Insert a key-value pair into the serialized output.
-                *   @param key The key associated with the value; ignored when serializing an array.
-                *   @param value The serialized representation of the value.
-                *   @param type The JSON type that determines how the value is written.
-                **/
-                void KeyValue( const string&in key, const string&in value, const meta_api::json::Type&in type )
-                {
-                    if( value.IsEmpty() && type != meta_api::json::Type::String )
-                    {
-                        GetLogger( this.GetVersion() ).error( "Skiping unable to serialize empty value other than string. value of type {} at key {}\n", { type, key } );
-                        return;
-                    }
-
-                    if( this.m_HasAnyKey )
-                        this.m_Buffer.opAddAssign( ',' );
-                    else
-                        this.m_HasAnyKey = true;
-
-                    switch( this.m_Indents )
-                    {
-                        case meta_api::json::parser::Indentation::NoIndentation:
-                        {
-                            this.m_Buffer.opAddAssign( '\n' );
-                            break;
-                        }
-                        case meta_api::json::parser::Indentation::OneSpace:
-                        {
-                            this.m_Buffer.opAddAssign( '\n' );
-                            for( uint ui = 0; ui <= this.m_Depth; ui++ )
-                                this.m_Buffer.opAddAssign( ' ' );
-                            break;
-                        }
-                        case meta_api::json::parser::Indentation::OneTabSpace:
-                        {
-                            this.m_Buffer.opAddAssign( '\n' );
-                            for( uint ui = 0; ui <= this.m_Depth; ui++ )
-                                this.m_Buffer.opAddAssign( '\t' );
-                            break;
-                        }
-                        case meta_api::json::parser::Indentation::AllTogether:
-                        default:
-                        {
-                            break;
-                        }
-                    }
-
-                    if( this.m_Type != meta_api::json::Type::Array )
-                    {
-                        this.m_Buffer.opAddAssign( EscapeSequences( key, true ) );
-                        this.m_Buffer.opAddAssign( ':' );
-
-                        if( this.m_Style == meta_api::json::parser::Style::AllMan && this.m_Indents != meta_api::json::parser::Indentation::AllTogether )
-                            this.m_Buffer.opAddAssign( ' ' );
-                    }
-
-                    switch( type )
-                    {
-                        case meta_api::json::Type::String:
-                        {
-                            this.m_Buffer.opAddAssign( EscapeSequences( value, true ) );
-                            break;
-                        }
-                        case meta_api::json::Type::Float:
-                        case meta_api::json::Type::Integer:
-                        case meta_api::json::Type::Array:
-                        case meta_api::json::Type::Object:
-                        {
-                            this.m_Buffer.opAddAssign( value );
-                            break;
-                        }
-                        case meta_api::json::Type::Boolean:
-                        {
-                            this.m_Buffer.opAddAssign( ( value == '1' || value == "true" ? "true" : "false" ) );
-                            break;
-                        }
-                        case meta_api::json::Type::Null:
-                        {
-                            this.m_Buffer.opAddAssign( "null" );
-                            break;
-                        }
-                        case meta_api::json::Type::Undefined:
-                        case meta_api::json::Type::Handle:
-                        default:
-                        {
-                            GetLogger( this.GetVersion() ).error( "Skiping unable to serialize value of type {} at key {} with value of {}\n", { type, key, value } );
-                            break;
-                        }
-                    }
-                }
-            }
-
-            /// Deserializer class.
-            abstract class Deserializer : Parser
-            {
-                private
-                    bool m_IsFile;
-
-                /// Whatever the serialized object content comes from a .json text file
-                const bool get_IsFile() const {
-                    return this.m_IsFile;
-                }
-
-                private
-                    meta_api::json::Error m_ErrorCode = meta_api::json::Error::OK;
-
-                const meta_api::json::Error get_ErrorCode() const {
-                    if( this.error > 0 )
-                        return meta_api::json::Error::SYNTAX_ERROR;
-                    return this.m_ErrorCode;
-                }
-
-                private
-                    string m_FileName;
-
-                /// The file name
-                const string& get_FileName() const {
-                    return this.m_FileName;
-                }
-
-                private
-                    uint m_totalSize;
-
-                /// Total size of the buffer
-                const uint get_totalSize() const {
-                    return this.m_totalSize;
-                }
-
-                private
-                    string m_Buffer;
-
-                /// buffer string
-                const string& get_buffer() const {
-                    return this.m_Buffer;
-                }
-
-                private
-                    uint m_CurrentPosition = 0;
-
-                /// Current position in the buffer
-                const uint get_CurrentPosition() const {
-                    return this.m_CurrentPosition;
-                }
-
-                private
-                    uint m_CurrentLine = 1;
-
-                /// Current line reading in buffer
-                const uint get_CurrentLine() const {
-                    return this.m_CurrentLine;
-                }
-
-                private
-                    uint m_CurrentLinePosition = 0;
-
-                /// Current position reading in line in buffer
-                const uint get_CurrentLinePosition() const {
-                    return this.m_CurrentLinePosition;
-                }
-
-                /**
-                *   @brief Advance the read cursor and update line and column tracking.
-                *   @param overhead The number of characters to consume.
-                **/
-                uint AdvancePosition( uint overhead = 1 )
-                {
-                    // Call every time on reading new characters for updating position for error messages
-                    for( uint ui = 0; ui < overhead; ui++ )
-                    {
-                        char character( this.buffer[ this.CurrentPosition ] );
-
-                        if( character == '\r' )
-                            continue;
-
-                        this.m_CurrentLinePosition++;
-
-                        if( character == '\n' )
-                        {
-                            this.m_CurrentLine++;
-                            this.m_CurrentLinePosition = 0;
-                        }
-                    }
-
-                    this.m_CurrentPosition += overhead;
-
-                    return this.m_CurrentPosition;
-                }
-
-                /// Get the current line and position formated as "L[%line:%position]"
-                string GetCurrentLine()
-                {
-                    string line;
-                    snprintf( line, "L[%1:%2]", this.CurrentLine, this.CurrentLinePosition );
-                    return line;
-                }
-
-                /// Advance the position index skiping comments. if the method returns false break the iteration as we've reached the end of the buffer!
-                bool SkipComments()
-                {
-                    bool single_line_commentary = false;
-                    bool multi_line_commentary = false;
-
-                    while( this.CurrentPosition < this.totalSize )
-                    {
-                        char check( buffer[this.CurrentPosition] );
-
-                        if( single_line_commentary )
-                        {
-                            if( check == '\n' )
-                            {
-                                single_line_commentary = false;
-                            }
-                        }
-                        else if( multi_line_commentary )
-                        {
-                            if( check == '*' && buffer[this.CurrentPosition + 1] == '/' )
-                            {
-                                this.AdvancePosition(1);
-                                multi_line_commentary = false;
-                            }
-                        }
-                        else if( check == '/' )
-                        {
-                            check = buffer[this.CurrentPosition+1];
-
-                            if( check == '*' )
-                            {
-                                if( this.m_Buffer.Find( '*/', this.CurrentPosition, String::CompareType::CaseSensitive ) == String::INVALID_INDEX )
-                                {
-                                    GetLogger( this.GetVersion() ).error( "Unclosed multi line commentary at {}{}\n", { this.GetCurrentLine(), this.GetLastRead() } );
-                                    this.error++;
-                                    return false;
-                                }
-                                this.AdvancePosition(1);
-                                multi_line_commentary = true;
-                            }
-                            else if( check == '/' )
-                            {
-                                this.AdvancePosition(1);
-                                single_line_commentary = true;
-                            }
-                            else
-                            {
-                                break;
-                            }
-                        }
-                        else
-                        {
-                            break;
-                        }
-
-                        // Comment started. keep going on
-                        this.AdvancePosition(1);
-                    }
-                    return ( this.CurrentPosition < this.totalSize );
-                }
-
-                /// Get the last read string formated as " Last read:\n%1"
-                string GetLastRead()
-                {
-                    string str;
-                    int start = Math.max( 0, int( this.CurrentPosition - 64 ) );
-                    int end = int( this.CurrentPosition );
-                    snprintf( str, " Last read:\n%1", buffer.SubString( start, end ) );
-                    return str;
-                }
-
-                /// Manual deletion of data if we can call this before the GC
-                void Shutdown()
-                {
-                    this.m_IsFile = false;
-                    this.m_totalSize = this.m_CurrentLine = this.m_CurrentLinePosition = this.m_CurrentPosition = 0;
-                    this.m_Buffer.Clear();
-                    this.m_ErrorCode = meta_api::json::Error::OK;
-                }
-
-                ~Deserializer()
-                {
-                    this.Shutdown();
-                }
-
-                /**
-                *   @brief Set the input content or file path to be deserialized.
-                *   @param serialized JSON text, or a JSON filename recognized by GetFilename.
-                **/
-                void SetSerialized( const string&in serialized )
-                {
-                    /// Is serialized a file path?
-                    if( GetFilename( serialized, this.m_FileName ) )
-                    {
-                        this.m_IsFile = true;
-                    }
-                    else
-                    {
-                        this.m_Buffer = serialized;
-                    }
-                }
-
-                /// Initialize object/array. loading a file if applicable
-                const meta_api::json::Type Initialize()
-                {
-                    if( !this.IsFile && this.m_Buffer.IsEmpty() )
-                    {
-                        GetLogger( this.GetVersion() ).error( "Deserializer::Initialize Empty string provided or Deserializer::SetSerialized was never called!\n" );
-                        this.m_ErrorCode = meta_api::json::Error::EMPTY_INPUT;
-                        return meta_api::json::Type::Undefined;
-                    }
-
-                    if( this.IsFile )
-                    {
-                        GetLogger( this.GetVersion() ).info( "Reading file \"{}\"\n", { this.m_FileName } );
-
-                        bool shouldVanillaLoad = true;
+		enum Version
+		{
+			Undefined = 0,
+			V1 = 1,
+			V2
+		};
+
+		const Logger@ GetLogger( Version version )
+		{
+			return Logger::Shared( "JSON v" + int(version) );
+		}
+
+		enum Error
+		{
+			OK = 0,
+			FILE_NOT_FOUND,
+			SYNTAX_ERROR,
+			EMPTY_INPUT
+		};
+
+		/// Latest available version
+		const Version Latest = Version::V2;
+
+		// Console output temporal buffer
+		string cout;
+
+		// Set to true for displaying debug messages
+		bool debug = false;
+
+		/**
+		*   @brief return whatever str is a valid file name and formats the output filename
+		*   IsCache: if true the path is at the store/ folder
+		*   @param str The JSON path to validate; recognized scripts and module prefixes are removed from this input.
+		*   @param filename Receives the normalized script path when the input is a JSON filename.
+		*   @param IsCache Set to true to place the normalized path under the module's store directory.
+		**/
+		bool GetFilename( string&in str, string&out filename, bool IsCache = false )
+		{
+			if( str.EndsWith( ".json" ) )
+			{
+				bool isPlugin = ( g_Module.GetModuleName() != "MapModule" );
+				string moduleFolder = ( isPlugin ? "plugins/" : "maps/" );
+
+				if( str.StartsWith( "scripts/" ) )
+				{
+					str = str.SubString(8);
+				}
+
+				if( str.StartsWith( moduleFolder ) )
+				{
+					str = str.SubString( moduleFolder.Length() );
+				}
+
+				snprintf( filename, "scripts/%1%2%3", moduleFolder, ( IsCache ? "store/" : String::EMPTY_STRING ), str );
+
+				return true;
+			}
+
+			return false;
+		}
+
+		// This is not meant to be useable but for storing an existent but null value in json.
+		enum Null { Null = 0 };
+
+		/// Type of value
+		// DO NOT MODIFY ORDERING! METAMOD IDENTIFY THEM THAT WAY!
+		enum Type
+		{
+			Undefined = 0,
+			Handle,
+			String,
+			Float,
+			Integer,
+			Boolean,
+			Object,
+			Array,
+			Null
+		};
+
+		namespace Type
+		{
+			/**
+			*   @brief Convert a JSON value type to its display name.
+			*   @param type The JSON value type to convert.
+			**/
+			const string& ToString( const meta_api::json::Type&in type )
+			{
+				switch( type )
+				{
+					case meta_api::json::Type::Handle: return "Handle";
+					case meta_api::json::Type::String: return "String";
+					case meta_api::json::Type::Float: return "Float";
+					case meta_api::json::Type::Integer: return "Integer";
+					case meta_api::json::Type::Boolean: return "Boolean";
+					case meta_api::json::Type::Object: return "Object";
+					case meta_api::json::Type::Array: return "Array";
+					case meta_api::json::Type::Null: return "Null";
+				}
+				return "Undefined";
+			}
+
+			/**
+			*   @brief Convert a type name to its JSON value type.
+			*   @param type The type name to parse; it is converted to lowercase during parsing.
+			**/
+			Type FromString( string&in type )
+			{
+				type.ToLowercase();
+				if( type == "object" )
+					return Type::Object;
+				if( type == "array" )
+					return Type::Array;
+				if( type == "string" )
+					return Type::String;
+				if( type == "integer" )
+					return Type::Integer;
+				if( type == "float" || type == "number" )
+					return Type::Float;
+				if( type == "boolean" || type == "bool" )
+					return Type::Boolean;
+				if( type == "null" )
+					return Type::Null;
+				if( type == "handle" )
+					return Type::Handle;
+				return Type::Undefined;
+			}
+		}
+
+		namespace parser
+		{
+			/// Represents a key-value pair. type defines in what "value_" the value is stored
+			// DO NOT MODIFY NAMES! METAMOD IDENTIFY THEM THAT WAY!
+			class KeyValuePair
+			{
+				string key;
+				meta_api::json::Type type;
+				string value_string;
+				int value_int;
+				float value_float;
+				bool value_bool;
+
+				void clear()
+				{
+					this.key.Clear();
+					this.value_string.Clear();
+					this.type = meta_api::json::Type::Undefined;
+					this.value_float = 0.0f;
+					this.value_int = 0;
+					this.value_bool = false;
+				}
+			}
+
+			abstract class Parser
+			{
+				// -TODO Move methods meant to be overrided to interface: https://github.com/anjo76/angelscript/issues/68
+
+				protected
+					uint error = 0;
+
+				/// Return whatever all is been parsed with no issues
+				const bool get_Ok() const {
+					return ( this.error == 0 );
+				}
+
+				// Parser version.
+				const meta_api::json::Version GetVersion() const { return meta_api::json::Version::Undefined; }
+
+			}
+
+			enum Indentation
+			{
+				/// Everything together, no spaces or new lines, hard to read faster to parse.
+				AllTogether = -1,
+				/// Zero spaces but everything goes on a new line
+				NoIndentation,
+				/// A single space for each object
+				OneSpace,
+				/// One tab (\t) space for each object
+				OneTabSpace,
+			};
+
+			enum Style
+			{
+				/// Each opening of array/object ("{" and "[") goes on their own line
+				AllMan = 0,
+				/// Each opening of array/object ("{" and "[") goes after the value's colon (":")
+				KandR
+			};
+
+			/**
+			*   @brief Escape JSON special characters in a string.
+			*   @param str The string to escape; it is modified in place.
+			*   @param add_quotation Set to true to surround the escaped string with quotation marks.
+			**/
+			// -TODO iterate to see something isn't actually escaped
+			string EscapeSequences( string&in str, bool add_quotation = false )
+			{
+				str.Replace( "\\", "\\\\" );
+				str.Replace( "\"", "\\\"" );
+				str.Replace( "\n", "\\n" );
+				str.Replace( "\r", "\\r" );
+				str.Replace( "\t", "\\t" );
+				if( add_quotation )
+					snprintf( str, "\"%1\"", str );
+				return str;
+			}
+
+			/// Serializer class.
+			final class Serializer : Parser
+			{
+				private
+					string m_Buffer;
+				private
+					meta_api::json::parser::Indentation m_Indents = meta_api::json::parser::Indentation::AllTogether;
+				private
+					meta_api::json::parser::Style m_Style = meta_api::json::parser::Style::AllMan;
+				private
+					meta_api::json::Type m_Type = meta_api::json::Type::Object;
+				private
+					string m_Filename;
+				private
+					uint m_Depth = 1;
+
+				private
+					meta_api::json::Version version;
+
+				const meta_api::json::Version GetVersion() const override { return this.version; }
+
+				/// @param type The JSON type of the nested object or array serializer.
+				Serializer@ Object( const meta_api::json::Type&in type )
+				{
+					return Serializer( this.m_Depth + 1, String::EMPTY_STRING, type, this.m_Style, this.m_Indents, this.GetVersion() );
+				}
+
+				/**
+				*   @brief Create a serializer for a JSON object or array.
+				*   @param depth The nesting depth used to produce indentation.
+				*   @param filename Optional destination filename; an empty string keeps output in memory.
+				*   @param type The root JSON type to serialize; only objects and arrays are supported.
+				*   @param style The placement style for nested object and array delimiters.
+				*   @param indents The indentation mode used to format serialized output.
+				*   @param version The JSON API version associated with this serializer.
+				**/
+				Serializer(
+					uint depth,
+					const string&in filename,
+					const meta_api::json::Type&in type,
+					const meta_api::json::parser::Style&in style,
+					const meta_api::json::parser::Indentation&in indents,
+					const meta_api::json::Version&in version
+				)
+				{
+					this.m_Depth = depth;
+					this.m_Indents = indents;
+					this.m_Style = style;
+					this.m_Filename = filename;
+					this.version = version;
+
+					if( this.m_Indents == meta_api::json::parser::Indentation::AllTogether && this.m_Style != meta_api::json::parser::Style::KandR )
+					{
+						if( depth == 0 )
+						{
+							GetLogger( this.GetVersion() ).info( "Only Style::KandR is supported when Indentation::AllTogether. Enforcing Style::KandR...\n" );
+						}
+
+						this.m_Style = meta_api::json::parser::Style::KandR;
+					}
+
+					if( this.m_Depth > 1 )
+					{
+						if( this.m_Style == meta_api::json::parser::Style::AllMan && this.m_Indents != meta_api::json::parser::Indentation::AllTogether )
+							this.m_Buffer.opAddAssign( '\n' );
+
+						switch( this.m_Indents )
+						{
+							case meta_api::json::parser::Indentation::OneSpace:
+							{
+								for( uint ui = 0; ui < this.m_Depth; ui++ )
+									this.m_Buffer.opAddAssign( ' ' );
+								break;
+							}
+							case meta_api::json::parser::Indentation::OneTabSpace:
+							{
+								for( uint ui = 0; ui < this.m_Depth; ui++ )
+									this.m_Buffer.opAddAssign( '\t' );
+								break;
+							}
+							case meta_api::json::parser::Indentation::NoIndentation:
+							case meta_api::json::parser::Indentation::AllTogether:
+							default:
+							{
+								break;
+							}
+						}
+					}
+
+					switch( type )
+					{
+						case meta_api::json::Type::Array:
+						{
+							this.m_Buffer.opAddAssign( '[' );
+							this.m_Type = type;
+							break;
+						}
+						case meta_api::json::Type::Object:
+						{
+							this.m_Buffer.opAddAssign( '{' );
+							this.m_Type = type;
+							break;
+						}
+						default:
+						{
+							GetLogger( this.GetVersion() ).error( "Can not instantiate a Serializer with other than Array or Object!\n" );
+							this.error++;
+							break;
+						}
+					}
+				}
+
+				string Serialize()
+				{
+					switch( this.m_Indents )
+					{
+						case meta_api::json::parser::Indentation::NoIndentation:
+						{
+							this.m_Buffer.opAddAssign( '\n' );
+							break;
+						}
+						case meta_api::json::parser::Indentation::OneSpace:
+						{
+							this.m_Buffer.opAddAssign( '\n' );
+							for( uint ui = 0; this.m_Depth > 1 && ui < this.m_Depth; ui++ )
+								this.m_Buffer.opAddAssign( ' ' );
+							break;
+						}
+						case meta_api::json::parser::Indentation::OneTabSpace:
+						{
+							this.m_Buffer.opAddAssign( '\n' );
+							for( uint ui = 0; this.m_Depth > 1 && ui < this.m_Depth; ui++ )
+								this.m_Buffer.opAddAssign( '\t' );
+							break;
+						}
+						case meta_api::json::parser::Indentation::AllTogether:
+						default:
+						{
+							break;
+						}
+					}
+
+					switch( this.m_Type )
+					{
+						case meta_api::json::Type::Array:
+						{
+							this.m_Buffer.opAddAssign( ']' );
+							break;
+						}
+						case meta_api::json::Type::Object:
+						{
+							this.m_Buffer.opAddAssign( '}' );
+							break;
+						}
+					}
+
+					// Write to a file
+					if( !this.m_Filename.IsEmpty() )
+					{
+						if( !this.m_Filename.EndsWith( ".json" ) )
+							this.m_Filename.opAddAssign( ".json" );
+
+						if( meta_api::json::GetFilename( this.m_Filename, this.m_Filename ) )
+						{
+							// Any errors? Then write a empty object ONLY if the file doesn't exists already.
+							if( !this.Ok )
+							{
+								File@ fstream = g_FileSystem.OpenFile( this.m_Filename, OpenFile::READ );
+
+								if( fstream is null )
+								{
+									@fstream = g_FileSystem.OpenFile( this.m_Filename, OpenFile::WRITE );
+
+									if( fstream !is null && fstream.IsOpen() )
+									{
+										fstream.Write( "{}" );
+										fstream.Close();
+									}
+								}
+								return String::EMPTY_STRING;
+							}
+
+							File@ file = g_FileSystem.OpenFile( this.m_Filename, OpenFile::WRITE );
+
+							if( file !is null && file.IsOpen() )
+							{
+								file.Write( this.m_Buffer );
+								file.Close();
+								return this.m_Buffer;
+							}
+						}
+
+						GetLogger( this.GetVersion() ).error( "Couldn't serialize content to file \"{}\"\n", { this.m_Filename } );
+						return String::EMPTY_STRING;
+					}
+
+					if( !this.Ok )
+					{
+						GetLogger( this.GetVersion() ).error( "Couldn't serialize content for \"{}\"\n", { g_Module.GetModuleName() } );
+						return String::EMPTY_STRING;
+					}
+
+					return this.m_Buffer;
+				}
+
+				private
+					bool m_HasAnyKey = false;
+
+				/**
+				*   @brief Insert a key-value pair into the serialized output.
+				*   @param key The key associated with the value; ignored when serializing an array.
+				*   @param value The serialized representation of the value.
+				*   @param type The JSON type that determines how the value is written.
+				**/
+				void KeyValue( const string&in key, const string&in value, const meta_api::json::Type&in type )
+				{
+					if( value.IsEmpty() && type != meta_api::json::Type::String )
+					{
+						GetLogger( this.GetVersion() ).error( "Skiping unable to serialize empty value other than string. value of type {} at key {}\n", { type, key } );
+						return;
+					}
+
+					if( this.m_HasAnyKey )
+						this.m_Buffer.opAddAssign( ',' );
+					else
+						this.m_HasAnyKey = true;
+
+					switch( this.m_Indents )
+					{
+						case meta_api::json::parser::Indentation::NoIndentation:
+						{
+							this.m_Buffer.opAddAssign( '\n' );
+							break;
+						}
+						case meta_api::json::parser::Indentation::OneSpace:
+						{
+							this.m_Buffer.opAddAssign( '\n' );
+							for( uint ui = 0; ui <= this.m_Depth; ui++ )
+								this.m_Buffer.opAddAssign( ' ' );
+							break;
+						}
+						case meta_api::json::parser::Indentation::OneTabSpace:
+						{
+							this.m_Buffer.opAddAssign( '\n' );
+							for( uint ui = 0; ui <= this.m_Depth; ui++ )
+								this.m_Buffer.opAddAssign( '\t' );
+							break;
+						}
+						case meta_api::json::parser::Indentation::AllTogether:
+						default:
+						{
+							break;
+						}
+					}
+
+					if( this.m_Type != meta_api::json::Type::Array )
+					{
+						this.m_Buffer.opAddAssign( EscapeSequences( key, true ) );
+						this.m_Buffer.opAddAssign( ':' );
+
+						if( this.m_Style == meta_api::json::parser::Style::AllMan && this.m_Indents != meta_api::json::parser::Indentation::AllTogether )
+							this.m_Buffer.opAddAssign( ' ' );
+					}
+
+					switch( type )
+					{
+						case meta_api::json::Type::String:
+						{
+							this.m_Buffer.opAddAssign( EscapeSequences( value, true ) );
+							break;
+						}
+						case meta_api::json::Type::Float:
+						case meta_api::json::Type::Integer:
+						case meta_api::json::Type::Array:
+						case meta_api::json::Type::Object:
+						{
+							this.m_Buffer.opAddAssign( value );
+							break;
+						}
+						case meta_api::json::Type::Boolean:
+						{
+							this.m_Buffer.opAddAssign( ( value == '1' || value == "true" ? "true" : "false" ) );
+							break;
+						}
+						case meta_api::json::Type::Null:
+						{
+							this.m_Buffer.opAddAssign( "null" );
+							break;
+						}
+						case meta_api::json::Type::Undefined:
+						case meta_api::json::Type::Handle:
+						default:
+						{
+							GetLogger( this.GetVersion() ).error( "Skiping unable to serialize value of type {} at key {} with value of {}\n", { type, key, value } );
+							break;
+						}
+					}
+				}
+			}
+
+			/// Deserializer class.
+			abstract class Deserializer : Parser
+			{
+				private
+					bool m_IsFile;
+
+				/// Whatever the serialized object content comes from a .json text file
+				const bool get_IsFile() const {
+					return this.m_IsFile;
+				}
+
+				private
+					meta_api::json::Error m_ErrorCode = meta_api::json::Error::OK;
+
+				const meta_api::json::Error get_ErrorCode() const {
+					if( this.error > 0 )
+						return meta_api::json::Error::SYNTAX_ERROR;
+					return this.m_ErrorCode;
+				}
+
+				private
+					string m_FileName;
+
+				/// The file name
+				const string& get_FileName() const {
+					return this.m_FileName;
+				}
+
+				private
+					uint m_totalSize;
+
+				/// Total size of the buffer
+				const uint get_totalSize() const {
+					return this.m_totalSize;
+				}
+
+				private
+					string m_Buffer;
+
+				/// buffer string
+				const string& get_buffer() const {
+					return this.m_Buffer;
+				}
+
+				private
+					uint m_CurrentPosition = 0;
+
+				/// Current position in the buffer
+				const uint get_CurrentPosition() const {
+					return this.m_CurrentPosition;
+				}
+
+				private
+					uint m_CurrentLine = 1;
+
+				/// Current line reading in buffer
+				const uint get_CurrentLine() const {
+					return this.m_CurrentLine;
+				}
+
+				private
+					uint m_CurrentLinePosition = 0;
+
+				/// Current position reading in line in buffer
+				const uint get_CurrentLinePosition() const {
+					return this.m_CurrentLinePosition;
+				}
+
+				/**
+				*   @brief Advance the read cursor and update line and column tracking.
+				*   @param overhead The number of characters to consume.
+				**/
+				uint AdvancePosition( uint overhead = 1 )
+				{
+					// Call every time on reading new characters for updating position for error messages
+					for( uint ui = 0; ui < overhead; ui++ )
+					{
+						char character( this.buffer[ this.CurrentPosition ] );
+
+						if( character == '\r' )
+							continue;
+
+						this.m_CurrentLinePosition++;
+
+						if( character == '\n' )
+						{
+							this.m_CurrentLine++;
+							this.m_CurrentLinePosition = 0;
+						}
+					}
+
+					this.m_CurrentPosition += overhead;
+
+					return this.m_CurrentPosition;
+				}
+
+				/// Get the current line and position formated as "L[%line:%position]"
+				string GetCurrentLine()
+				{
+					string line;
+					snprintf( line, "L[%1:%2]", this.CurrentLine, this.CurrentLinePosition );
+					return line;
+				}
+
+				/// Advance the position index skiping comments. if the method returns false break the iteration as we've reached the end of the buffer!
+				bool SkipComments()
+				{
+					bool single_line_commentary = false;
+					bool multi_line_commentary = false;
+
+					while( this.CurrentPosition < this.totalSize )
+					{
+						char check( buffer[this.CurrentPosition] );
+
+						if( single_line_commentary )
+						{
+							if( check == '\n' )
+							{
+								single_line_commentary = false;
+							}
+						}
+						else if( multi_line_commentary )
+						{
+							if( check == '*' && buffer[this.CurrentPosition + 1] == '/' )
+							{
+								this.AdvancePosition(1);
+								multi_line_commentary = false;
+							}
+						}
+						else if( check == '/' )
+						{
+							check = buffer[this.CurrentPosition+1];
+
+							if( check == '*' )
+							{
+								if( this.m_Buffer.Find( '*/', this.CurrentPosition, String::CompareType::CaseSensitive ) == String::INVALID_INDEX )
+								{
+									GetLogger( this.GetVersion() ).error( "Unclosed multi line commentary at {}{}\n", { this.GetCurrentLine(), this.GetLastRead() } );
+									this.error++;
+									return false;
+								}
+								this.AdvancePosition(1);
+								multi_line_commentary = true;
+							}
+							else if( check == '/' )
+							{
+								this.AdvancePosition(1);
+								single_line_commentary = true;
+							}
+							else
+							{
+								break;
+							}
+						}
+						else
+						{
+							break;
+						}
+
+						// Comment started. keep going on
+						this.AdvancePosition(1);
+					}
+					return ( this.CurrentPosition < this.totalSize );
+				}
+
+				/// Get the last read string formated as " Last read:\n%1"
+				string GetLastRead()
+				{
+					string str;
+					int start = Math.max( 0, int( this.CurrentPosition - 64 ) );
+					int end = int( this.CurrentPosition );
+					snprintf( str, " Last read:\n%1", buffer.SubString( start, end ) );
+					return str;
+				}
+
+				/// Manual deletion of data if we can call this before the GC
+				void Shutdown()
+				{
+					this.m_IsFile = false;
+					this.m_totalSize = this.m_CurrentLine = this.m_CurrentLinePosition = this.m_CurrentPosition = 0;
+					this.m_Buffer.Clear();
+					this.m_ErrorCode = meta_api::json::Error::OK;
+				}
+
+				~Deserializer()
+				{
+					this.Shutdown();
+				}
+
+				/**
+				*   @brief Set the input content or file path to be deserialized.
+				*   @param serialized JSON text, or a JSON filename recognized by GetFilename.
+				**/
+				void SetSerialized( const string&in serialized )
+				{
+					/// Is serialized a file path?
+					if( GetFilename( serialized, this.m_FileName ) )
+					{
+						this.m_IsFile = true;
+					}
+					else
+					{
+						this.m_Buffer = serialized;
+					}
+				}
+
+				/// Initialize object/array. loading a file if applicable
+				const meta_api::json::Type Initialize()
+				{
+					if( !this.IsFile && this.m_Buffer.IsEmpty() )
+					{
+						GetLogger( this.GetVersion() ).error( "Deserializer::Initialize Empty string provided or Deserializer::SetSerialized was never called!\n" );
+						this.m_ErrorCode = meta_api::json::Error::EMPTY_INPUT;
+						return meta_api::json::Type::Undefined;
+					}
+
+					if( this.IsFile )
+					{
+						GetLogger( this.GetVersion() ).info( "Reading file \"{}\"\n", { this.m_FileName } );
+
+						bool shouldVanillaLoad = true;
 
 /// Metamod handles this with the internal file system getting the whole buffer in one go.
 #if METAMOD_PLUGIN_ASLP
-                        if( __METAMOD__ )
-                        {
-                            if( aslp::FileLoad( this.m_FileName, this.m_Buffer ) )
-                            {
-                                shouldVanillaLoad = false;
-                            }
-                        }
+						if( __METAMOD__ )
+						{
+							if( aslp::FileLoad( this.m_FileName, this.m_Buffer ) )
+							{
+								shouldVanillaLoad = false;
+							}
+						}
 #endif
 /// Otherwise we use the epic AS API to read line by line x[
 
-                        if( shouldVanillaLoad )
-                        {
-                            File@ fstream = g_FileSystem.OpenFile( this.m_FileName, OpenFile::READ );
+						if( shouldVanillaLoad )
+						{
+							File@ fstream = g_FileSystem.OpenFile( this.m_FileName, OpenFile::READ );
 
-                            if( fstream is null || !fstream.IsOpen() )
-                            {
-                                GetLogger( this.GetVersion() ).error( "could not open file \"{}\"\n", { this.m_FileName } );
-                                this.m_ErrorCode = meta_api::json::Error::FILE_NOT_FOUND;
-                                return meta_api::json::Type::Undefined;
-                            }
+							if( fstream is null || !fstream.IsOpen() )
+							{
+								GetLogger( this.GetVersion() ).error( "could not open file \"{}\"\n", { this.m_FileName } );
+								this.m_ErrorCode = meta_api::json::Error::FILE_NOT_FOUND;
+								return meta_api::json::Type::Undefined;
+							}
 
-                            while( !fstream.EOFReached() )
-                            {
-                                string line;
-                                fstream.ReadLine( line );
-                                this.m_Buffer += line + "\n";
-                            }
+							while( !fstream.EOFReached() )
+							{
+								string line;
+								fstream.ReadLine( line );
+								this.m_Buffer += line + "\n";
+							}
 
-                            fstream.Close();
-                        }
-                    }
+							fstream.Close();
+						}
+					}
 
 /// Metamod uses nlohmann/json to parse the string and format to a dictionary object.
 #if METAMOD_PLUGIN_ASLP
-                    if( __METAMOD__ )
-                    {
-                        string errMessage;
-                        meta_api::json::Type metaType = meta_api::json::Type( aslp::json::Load( this.m_Buffer, errMessage ) );
+					if( __METAMOD__ )
+					{
+						string errMessage;
+						meta_api::json::Type metaType = meta_api::json::Type( aslp::json::Load( this.m_Buffer, errMessage ) );
 
-                        if( meta_api::json::Type::Undefined == metaType )
-                        {
-                            this.error++;
-                            GetLogger( this.GetVersion() ).error( "{}\n", { errMessage } );
-                            this.m_ErrorCode = meta_api::json::Error::SYNTAX_ERROR;
-                            return metaType;
-                        }
+						if( meta_api::json::Type::Undefined == metaType )
+						{
+							this.error++;
+							GetLogger( this.GetVersion() ).error( "{}\n", { errMessage } );
+							this.m_ErrorCode = meta_api::json::Error::SYNTAX_ERROR;
+							return metaType;
+						}
 //                            return metaType; -TODO Add back when aslp:json::Advance is introduced.
-                    }
+					}
 #endif
 /// Otherwise we parse the string character by character x[
 
-                    this.m_totalSize = this.buffer.Length();
+					this.m_totalSize = this.buffer.Length();
 
-                    // nlohmann json ignores theses so i guess we'll do the same x[
-                    if( this.m_totalSize >= 3 && this.m_Buffer[0] == '\xEF' && this.m_Buffer[1] == '\xBB' && this.m_Buffer[2] == '\xBF' )
-                    {
-                        this.m_Buffer = this.m_Buffer.SubString(3);
-                        this.m_totalSize = this.m_Buffer.Length();
-                    }
+					// nlohmann json ignores theses so i guess we'll do the same x[
+					if( this.m_totalSize >= 3 && this.m_Buffer[0] == '\xEF' && this.m_Buffer[1] == '\xBB' && this.m_Buffer[2] == '\xBF' )
+					{
+						this.m_Buffer = this.m_Buffer.SubString(3);
+						this.m_totalSize = this.m_Buffer.Length();
+					}
 
-                    /// Seek to the first json object/array return Type::Undefined if "{" or "[" is not found
-                    if( this.totalSize <= 1 ) // 2 is the minimun string size to define empty object/array
-                    {
-                        GetLogger( this.GetVersion() ).error( "The provided string is empty!\n" );
-                        this.m_ErrorCode = meta_api::json::Error::EMPTY_INPUT;
-                        return meta_api::json::Type::Undefined;
-                    }
+					/// Seek to the first json object/array return Type::Undefined if "{" or "[" is not found
+					if( this.totalSize <= 1 ) // 2 is the minimun string size to define empty object/array
+					{
+						GetLogger( this.GetVersion() ).error( "The provided string is empty!\n" );
+						this.m_ErrorCode = meta_api::json::Error::EMPTY_INPUT;
+						return meta_api::json::Type::Undefined;
+					}
 
-                    char check;
+					char check;
 
-                    while( this.CurrentPosition < this.totalSize )
-                    {
-                        if( !SkipComments() )
-                        {
-                            this.m_ErrorCode = meta_api::json::Error::SYNTAX_ERROR;
-                            break;
-                        }
+					while( this.CurrentPosition < this.totalSize )
+					{
+						if( !SkipComments() )
+						{
+							this.m_ErrorCode = meta_api::json::Error::SYNTAX_ERROR;
+							break;
+						}
 
-                        check = buffer[this.CurrentPosition];
-                        this.AdvancePosition(1);
+						check = buffer[this.CurrentPosition];
+						this.AdvancePosition(1);
 
-                        if( check == '[' )
-                            return meta_api::json::Type::Array;
-                        if( check == '{' )
-                            return meta_api::json::Type::Object;
+						if( check == '[' )
+							return meta_api::json::Type::Array;
+						if( check == '{' )
+							return meta_api::json::Type::Object;
 
-                        if( check != '\r' && check != ' ' && check != '\t' && check != '\n' )
-                            break;
-                    }
-                    this.ErrorUnexpected( "{\" or \"[", check );
-                    this.m_ErrorCode = meta_api::json::Error::SYNTAX_ERROR;
-                    return meta_api::json::Type::Undefined;
-                }
+						if( check != '\r' && check != ' ' && check != '\t' && check != '\n' )
+							break;
+					}
+					this.ErrorUnexpected( "{\" or \"[", check );
+					this.m_ErrorCode = meta_api::json::Error::SYNTAX_ERROR;
+					return meta_api::json::Type::Undefined;
+				}
 
-                /// Handles persistent information for the current object at end and parents to start
-                private
-                    array<dictionary> m_Data(1);
-                private
-                    uint m_DataCurrent = 1;
+				/// Handles persistent information for the current object at end and parents to start
+				private
+					array<dictionary> m_Data(1);
+				private
+					uint m_DataCurrent = 1;
 
-                private
-                    /**
-                    *   @brief Report an unexpected token and mark a parsing error.
-                    *   @param expected The token or content expected at the current position.
-                    *   @param unexpected The token encountered instead.
-                    *   @param comment Optional context to add to the error message.
-                    **/
-                    bool ErrorUnexpected( const string&in expected, const string&in unexpected, const string&in comment = String::EMPTY_STRING )
-                    {
-                        bool has_comment = comment.IsEmpty();
-                        GetLogger( this.GetVersion() ).error( "Unexpected token \"{}\" at {} expected \"{}\"{}{}{}{}\n", { meta_api::json::parser::EscapeSequences( unexpected ), this.GetCurrentLine(), expected, ( has_comment ? "" : " " ), comment, ( has_comment ? "" : "." ), this.GetLastRead() } );
-                        this.error++;
-                        return false;
-                    }
+				private
+					/**
+					*   @brief Report an unexpected token and mark a parsing error.
+					*   @param expected The token or content expected at the current position.
+					*   @param unexpected The token encountered instead.
+					*   @param comment Optional context to add to the error message.
+					**/
+					bool ErrorUnexpected( const string&in expected, const string&in unexpected, const string&in comment = String::EMPTY_STRING )
+					{
+						bool has_comment = comment.IsEmpty();
+						GetLogger( this.GetVersion() ).error( "Unexpected token \"{}\" at {} expected \"{}\"{}{}{}{}\n", { meta_api::json::parser::EscapeSequences( unexpected ), this.GetCurrentLine(), expected, ( has_comment ? "" : " " ), comment, ( has_comment ? "" : "." ), this.GetLastRead() } );
+						this.error++;
+						return false;
+					}
 
-                /**
-                *   @brief Finish parsing the current object or array and validate its closing separator.
-                *   @param ObjectType The type of the object or array being closed.
-                *   @param had_comma Whether a separator comma preceded the closing token.
-                *   @param pairs The number of key-value pairs already read.
-                **/
-                private void CloseObject( const meta_api::json::Type&in ObjectType, bool had_comma, int pairs )
-                {
-                    dictionary@ currentData = this.m_Data[this.m_DataCurrent-1];
+				/**
+				*   @brief Finish parsing the current object or array and validate its closing separator.
+				*   @param ObjectType The type of the object or array being closed.
+				*   @param had_comma Whether a separator comma preceded the closing token.
+				*   @param pairs The number of key-value pairs already read.
+				**/
+				private void CloseObject( const meta_api::json::Type&in ObjectType, bool had_comma, int pairs )
+				{
+					dictionary@ currentData = this.m_Data[this.m_DataCurrent-1];
 
-                    if( had_comma && pairs > 0 )
-                    {
-                        this.error++;
-                        GetLogger( this.GetVersion() ).error( "Unexpected \",\" at the last key-value pair at {}{}\n", { this.GetCurrentLine(), this.GetLastRead() } );
-                        return;
-                    }
+					if( had_comma && pairs > 0 )
+					{
+						this.error++;
+						GetLogger( this.GetVersion() ).error( "Unexpected \",\" at the last key-value pair at {}{}\n", { this.GetCurrentLine(), this.GetLastRead() } );
+						return;
+					}
 
-                    // End of main object reached. cry for any invalid remaining chars
-                    if( this.m_DataCurrent == 1 )
-                    {
-                        while( this.CurrentPosition < this.totalSize )
-                        {
-                            if( this.SkipComments() )
-                            {
-                                char c = this.buffer[this.CurrentPosition];
-                                this.AdvancePosition(1);
+					// End of main object reached. cry for any invalid remaining chars
+					if( this.m_DataCurrent == 1 )
+					{
+						while( this.CurrentPosition < this.totalSize )
+						{
+							if( this.SkipComments() )
+							{
+								char c = this.buffer[this.CurrentPosition];
+								this.AdvancePosition(1);
 
-                                if( c != '\r' && c != ' ' && c != '\t' && c != '\n' )
-                                {
-                                    GetLogger( this.GetVersion() ).error( "Unexpected token \"{}\" at {} expected end of string{}\n", { string(c), this.GetCurrentLine(), this.GetLastRead() } );
-                                    this.error++;
-                                    return;
-                                }
-                            }
-                        }
-                    }
-                    else
-                    {
-                        this.m_Data.resize(--this.m_DataCurrent);
-                        dictionary@ parentData = this.m_Data[this.m_DataCurrent-1];
-                        parentData[ "just_parsed_child" ] = true;
-                    }
+								if( c != '\r' && c != ' ' && c != '\t' && c != '\n' )
+								{
+									GetLogger( this.GetVersion() ).error( "Unexpected token \"{}\" at {} expected end of string{}\n", { string(c), this.GetCurrentLine(), this.GetLastRead() } );
+									this.error++;
+									return;
+								}
+							}
+						}
+					}
+					else
+					{
+						this.m_Data.resize(--this.m_DataCurrent);
+						dictionary@ parentData = this.m_Data[this.m_DataCurrent-1];
+						parentData[ "just_parsed_child" ] = true;
+					}
 
-                    if( debug )
-                    {
-                        GetLogger( this.GetVersion() ).debug( "{}: {} {}\n", { string( currentData[ "path" ] ), meta_api::json::Type::ToString(ObjectType), ( ObjectType == meta_api::json::Type::Array ? "]" : "}" ) } );
-                    }
-                }
+					if( debug )
+					{
+						GetLogger( this.GetVersion() ).debug( "{}: {} {}\n", { string( currentData[ "path" ] ), meta_api::json::Type::ToString(ObjectType), ( ObjectType == meta_api::json::Type::Array ? "]" : "}" ) } );
+					}
+				}
 
-                /**
-                *   @brief Read the next key-value pair from the current object or array.
-                *   @param ObjectType The type of container currently being parsed.
-                *   @param pair Receives the next key, value, and value type.
-                **/
-                bool Advance( const meta_api::json::Type&in ObjectType, KeyValuePair@&out pair )
-                {
-                    if( !this.Ok )
-                        return false;
+				/**
+				*   @brief Read the next key-value pair from the current object or array.
+				*   @param ObjectType The type of container currently being parsed.
+				*   @param pair Receives the next key, value, and value type.
+				**/
+				bool Advance( const meta_api::json::Type&in ObjectType, KeyValuePair@&out pair )
+				{
+					if( !this.Ok )
+						return false;
 
-                    if( pair is null )
-                        @pair = meta_api::json::parser::KeyValuePair();
-                    else
-                        pair.clear();
+					if( pair is null )
+						@pair = meta_api::json::parser::KeyValuePair();
+					else
+						pair.clear();
 
 #if METAMOD_PLUGIN_ASLP
-                    if( __METAMOD__ )
-                    {
-                    }
+					if( __METAMOD__ )
+					{
+					}
 #endif
 
-                    const bool is_array = ( ObjectType == meta_api::json::Type::Array );
-                    const bool is_object = ( ObjectType == meta_api::json::Type::Object );
+					const bool is_array = ( ObjectType == meta_api::json::Type::Array );
+					const bool is_object = ( ObjectType == meta_api::json::Type::Object );
 
-                    if( !is_array && !is_object )
-                    {
-                        GetLogger( this.GetVersion() ).error( "can not Advance with type \"{}\". only supported Object or Array\n", { ObjectType } );
-                        this.error++;
-                        return false;
-                    }
+					if( !is_array && !is_object )
+					{
+						GetLogger( this.GetVersion() ).error( "can not Advance with type \"{}\". only supported Object or Array\n", { ObjectType } );
+						this.error++;
+						return false;
+					}
 
-                    /// Get the data for the current object that is being deserialized.
-                    dictionary@ data = this.m_Data[this.m_DataCurrent-1];
+					/// Get the data for the current object that is being deserialized.
+					dictionary@ data = this.m_Data[this.m_DataCurrent-1];
 
-                    if( debug )
-                    {
-                        if( !data.exists( "path" ) )
-                        {
-                            data[ "path" ] = "\"<root>\"";
-                            GetLogger( this.GetVersion() ).debug( "{}: {} {}\n", { string( data[ "path" ] ), meta_api::json::Type::ToString(ObjectType), ( ObjectType == meta_api::json::Type::Array ? "[" : "{" ) } );
-                        }
-                    }
+					if( debug )
+					{
+						if( !data.exists( "path" ) )
+						{
+							data[ "path" ] = "\"<root>\"";
+							GetLogger( this.GetVersion() ).debug( "{}: {} {}\n", { string( data[ "path" ] ), meta_api::json::Type::ToString(ObjectType), ( ObjectType == meta_api::json::Type::Array ? "[" : "{" ) } );
+						}
+					}
 
-                    int pairs = int( data[ "pairs" ] );
-                    bool had_comma = bool( data[ "had_comma" ] );
+					int pairs = int( data[ "pairs" ] );
+					bool had_comma = bool( data[ "had_comma" ] );
 
-                    if( bool( data[ "stop" ] ) )
-                    {
-                        CloseObject( ObjectType, had_comma, pairs );
-                        return false;
-                    }
+					if( bool( data[ "stop" ] ) )
+					{
+						CloseObject( ObjectType, had_comma, pairs );
+						return false;
+					}
 
-                    data[ "had_comma" ] = false;
+					data[ "had_comma" ] = false;
 
-                    // For arrays we want a numerical ordered index for keys
-                    if( is_array )
-                    {
-                        int idx = int( data[ "array_index" ] );
-                        pair.key = string(idx);
-                        data[ "array_index" ] = ++idx;
-                    }
+					// For arrays we want a numerical ordered index for keys
+					if( is_array )
+					{
+						int idx = int( data[ "array_index" ] );
+						pair.key = string(idx);
+						data[ "array_index" ] = ++idx;
+					}
 
-                    bool reading_key = is_object;
-                    bool reading_value = is_array;
-                    bool expect_pair_separator = false;
-                    bool in_string = false;
-                    bool value_is_string = false;
+					bool reading_key = is_object;
+					bool reading_value = is_array;
+					bool expect_pair_separator = false;
+					bool in_string = false;
+					bool value_is_string = false;
 
-                    while( this.CurrentPosition < this.totalSize )
-                    {
-                        if( !in_string && !this.SkipComments() )
-                        {
-                            return false;
-                        }
+					while( this.CurrentPosition < this.totalSize )
+					{
+						if( !in_string && !this.SkipComments() )
+						{
+							return false;
+						}
 
-                        char c( this.buffer[this.CurrentPosition] );
-                        this.AdvancePosition(1);
+						char c( this.buffer[this.CurrentPosition] );
+						this.AdvancePosition(1);
 
-                        if( in_string )
-                        {
-                            if( c == '"' )
-                            {
-                                if( reading_key )
-                                {
-                                    reading_key = false;
-                                    expect_pair_separator = true;
-                                }
-                                in_string = false;
-                                continue;
-                            }
+						if( in_string )
+						{
+							if( c == '"' )
+							{
+								if( reading_key )
+								{
+									reading_key = false;
+									expect_pair_separator = true;
+								}
+								in_string = false;
+								continue;
+							}
 
-                            // escape sequences
-                            if( c == '\\' )
-                            {
-                                string e;
-                                char next( this.buffer[this.CurrentPosition] );
+							// escape sequences
+							if( c == '\\' )
+							{
+								string e;
+								char next( this.buffer[this.CurrentPosition] );
 
-                                // Skip next read
-                                this.AdvancePosition(1);
+								// Skip next read
+								this.AdvancePosition(1);
 
-                                if( next == 'r' ) { e = '\r'; }
-                                else if( next == '"' ) { e = "\""; }
-                                else if( next == 'n' ) { e = "\n"; }
-                                else if( next == 't' ) { e = "\t"; }
-                                else if( next == '\\' ) { e = "\\\\"; }
-                                // The game doesnt need these but if we want to share information with other programs it may need to be keept
-                                else if( next == 'u' ) { e = "\\u"; }
-                                else if( next == '/' ) { e = "\\/"; }
-                                else if( next == 'b' ) { e = "\\b"; }
-                                else if( next == 'f' ) { e = "\\f"; }
-                                else
-                                {
-                                    GetLogger( this.GetVersion() ).error( "Non-escaped sequence \"{}\" at {}{}\n", { string(next), this.GetCurrentLine(), this.GetLastRead() } );
-                                    this.error++;
-                                    return false;
-                                }
+								if( next == 'r' ) { e = '\r'; }
+								else if( next == '"' ) { e = "\""; }
+								else if( next == 'n' ) { e = "\n"; }
+								else if( next == 't' ) { e = "\t"; }
+								else if( next == '\\' ) { e = "\\\\"; }
+								// The game doesnt need these but if we want to share information with other programs it may need to be keept
+								else if( next == 'u' ) { e = "\\u"; }
+								else if( next == '/' ) { e = "\\/"; }
+								else if( next == 'b' ) { e = "\\b"; }
+								else if( next == 'f' ) { e = "\\f"; }
+								else
+								{
+									GetLogger( this.GetVersion() ).error( "Non-escaped sequence \"{}\" at {}{}\n", { string(next), this.GetCurrentLine(), this.GetLastRead() } );
+									this.error++;
+									return false;
+								}
 
-                                if( reading_key )
-                                    pair.key.opAddAssign(e);
-                                else if( reading_value )
-                                    pair.value_string.opAddAssign(e);
-                                continue;
-                            }
+								if( reading_key )
+									pair.key.opAddAssign(e);
+								else if( reading_value )
+									pair.value_string.opAddAssign(e);
+								continue;
+							}
 
-                            if( reading_key )
-                                pair.key.opAddAssign(c);
-                            else if( reading_value )
-                                pair.value_string.opAddAssign(c);
-                            continue;
-                        }
+							if( reading_key )
+								pair.key.opAddAssign(c);
+							else if( reading_value )
+								pair.value_string.opAddAssign(c);
+							continue;
+						}
 
-                        bool is_space = ( c == ' ' || c == '\t' );
+						bool is_space = ( c == ' ' || c == '\t' );
 
-                        if( c == '\r' )
-                            continue;
+						if( c == '\r' )
+							continue;
 
-                        if( is_space || c == '\n' )
-                        {
-                            if( is_array && !pair.value_string.IsEmpty() )
-                                pair.value_string.opAddAssign(c);
-                            continue;
-                        }
+						if( is_space || c == '\n' )
+						{
+							if( is_array && !pair.value_string.IsEmpty() )
+								pair.value_string.opAddAssign(c);
+							continue;
+						}
 
-                        if( bool( data[ "just_parsed_child" ] ) )
-                        {
-                            data[ "just_parsed_child" ] = false;
+						if( bool( data[ "just_parsed_child" ] ) )
+						{
+							data[ "just_parsed_child" ] = false;
 
-                            if( c == ',' )
-                            {
-                                had_comma = true;
-                                continue;
-                            }
-                        }
+							if( c == ',' )
+							{
+								had_comma = true;
+								continue;
+							}
+						}
 
-                        if( expect_pair_separator )
-                        {
-                            if( c != ':' )
-                                return ErrorUnexpected( ":", c, "Key-value separator" );
+						if( expect_pair_separator )
+						{
+							if( c != ':' )
+								return ErrorUnexpected( ":", c, "Key-value separator" );
 
-                            reading_value = true;
-                            expect_pair_separator = false;
-                            continue;
-                        }
+							reading_value = true;
+							expect_pair_separator = false;
+							continue;
+						}
 
-                        if( reading_value )
-                        {
-                            if( pair.key.IsEmpty() )
-                            {
-                                GetLogger( this.GetVersion() ).error( "Empty key name given at {}{}\n", { this.GetCurrentLine(), this.GetLastRead() } );
-                                this.error++;
-                                return false;
-                            }
+						if( reading_value )
+						{
+							if( pair.key.IsEmpty() )
+							{
+								GetLogger( this.GetVersion() ).error( "Empty key name given at {}{}\n", { this.GetCurrentLine(), this.GetLastRead() } );
+								this.error++;
+								return false;
+							}
 
-                            bool shouldParsePairs = false;
-                            bool stop = false;
+							bool shouldParsePairs = false;
+							bool stop = false;
 
-                            if( c == '"' )
-                            {
-                                if( value_is_string )
-                                    return ErrorUnexpected( ",", c, "Continuous string literal" );
-                                if( !pair.value_string.IsEmpty() )
-                                    return ErrorUnexpected( c, pair.value_string, "Invalid characters before opening string sequence" );
+							if( c == '"' )
+							{
+								if( value_is_string )
+									return ErrorUnexpected( ",", c, "Continuous string literal" );
+								if( !pair.value_string.IsEmpty() )
+									return ErrorUnexpected( c, pair.value_string, "Invalid characters before opening string sequence" );
 
-                                in_string = true;
-                                value_is_string = true;
-                            }
-                            else if( c == ',' )
-                            {
-                                shouldParsePairs = true;
-                                data[ "had_comma" ] = had_comma = true;
-                            }
-                            else if( c == '}' || c == ']' )
-                            {
-                                if( c == '}' && is_array )
-                                    return ErrorUnexpected( "]" , c, "End of child array" );
-                                if( c == ']' && is_object )
-                                    return ErrorUnexpected( "}" , c, "End of child object" );
-                                stop = true;
-                                shouldParsePairs = true;
-                            }
-                            else if( c == '[' || c == '{' )
-                            {
-                                if( !pair.value_string.IsEmpty() )
-                                    return ErrorUnexpected( c, pair.value_string );
+								in_string = true;
+								value_is_string = true;
+							}
+							else if( c == ',' )
+							{
+								shouldParsePairs = true;
+								data[ "had_comma" ] = had_comma = true;
+							}
+							else if( c == '}' || c == ']' )
+							{
+								if( c == '}' && is_array )
+									return ErrorUnexpected( "]" , c, "End of child array" );
+								if( c == ']' && is_object )
+									return ErrorUnexpected( "}" , c, "End of child object" );
+								stop = true;
+								shouldParsePairs = true;
+							}
+							else if( c == '[' || c == '{' )
+							{
+								if( !pair.value_string.IsEmpty() )
+									return ErrorUnexpected( c, pair.value_string );
 
-                                pair.type = ( c == '[' ? meta_api::json::Type::Array : meta_api::json::Type::Object );
-                                this.m_Data.resize(++this.m_DataCurrent);
+								pair.type = ( c == '[' ? meta_api::json::Type::Array : meta_api::json::Type::Object );
+								this.m_Data.resize(++this.m_DataCurrent);
 
-                                if( debug )
-                                {
-                                    string path;
-                                    snprintf( path, "%1->\"%2\"", string( data[ "path" ] ), pair.key );
+								if( debug )
+								{
+									string path;
+									snprintf( path, "%1->\"%2\"", string( data[ "path" ] ), pair.key );
 
-                                    dictionary@ childData = this.m_Data[this.m_DataCurrent-1];
-                                    childData[ "path" ] = path;
-                                    GetLogger( this.GetVersion() ).debug( "{}: {} {}\n", { path, meta_api::json::Type::ToString(pair.type), ( pair.type == meta_api::json::Type::Array ? "[" : "{" ) } );
-                                }
-                                return true;
-                            }
-                            else
-                            {
-                                pair.value_string.opAddAssign(c);
-                            }
+									dictionary@ childData = this.m_Data[this.m_DataCurrent-1];
+									childData[ "path" ] = path;
+									GetLogger( this.GetVersion() ).debug( "{}: {} {}\n", { path, meta_api::json::Type::ToString(pair.type), ( pair.type == meta_api::json::Type::Array ? "[" : "{" ) } );
+								}
+								return true;
+							}
+							else
+							{
+								pair.value_string.opAddAssign(c);
+							}
 
-                            if( pair.value_string.IsEmpty() && !value_is_string )
-                            {
-                                if( stop )
-                                {
-                                    CloseObject( ObjectType, had_comma, pairs );
-                                    return false;
-                                }
-                            }
+							if( pair.value_string.IsEmpty() && !value_is_string )
+							{
+								if( stop )
+								{
+									CloseObject( ObjectType, had_comma, pairs );
+									return false;
+								}
+							}
 
-                            if( shouldParsePairs )
-                            {
-                                while( pair.value_string.EndsWith( ' ' ) || pair.value_string.EndsWith( '\n' ) )
-                                {
-                                    pair.value_string.Trim( ' ' );
-                                    pair.value_string.Trim( '\n' );
-                                }
+							if( shouldParsePairs )
+							{
+								while( pair.value_string.EndsWith( ' ' ) || pair.value_string.EndsWith( '\t' ) || pair.value_string.EndsWith( '\n' ) || pair.value_string.EndsWith( '\r' ) )
+								{
+									pair.value_string.Trim( ' ' );
+									pair.value_string.Trim( '\t' );
+									pair.value_string.Trim( '\n' );
+									pair.value_string.Trim( '\r' );
+								}
 
-                                if( pair.value_string.IsEmpty() && !value_is_string )
-                                {
-                                    if( had_comma && bool( data[ "had_comma" ] ) )
-                                        return ErrorUnexpected( ( is_array ? "value" : "\"" ), c, "Double comma after value" );
+								if( pair.value_string.IsEmpty() && !value_is_string )
+								{
+									if( had_comma && bool( data[ "had_comma" ] ) )
+										return ErrorUnexpected( ( is_array ? "value" : "\"" ), c, "Double comma after value" );
 
-                                    GetLogger( this.GetVersion() ).error( "Empty non-string value given at {}{}\n", { this.GetCurrentLine(), this.GetLastRead() } );
-                                    this.error++;
-                                    return false;
-                                }
+									GetLogger( this.GetVersion() ).error( "Empty non-string value given at {}{}\n", { this.GetCurrentLine(), this.GetLastRead() } );
+									this.error++;
+									return false;
+								}
 
-                                if( value_is_string )
-                                {
-                                    pair.type = meta_api::json::Type::String;
-                                }
-                                else if( g_Utility.IsStringInt( pair.value_string ) )
-                                {
-                                    pair.type =  meta_api::json::Type::Integer;
-                                    pair.value_int = atoi( pair.value_string );
-                                }
-                                else if( g_Utility.IsStringFloat( pair.value_string ) )
-                                {
-                                    pair.type =  meta_api::json::Type::Float;
-                                    pair.value_float = atof( pair.value_string );
-                                }
-                                else if( pair.value_string == "false" || pair.value_string == "true" )
-                                {
-                                    pair.type =  meta_api::json::Type::Boolean;
-                                    pair.value_bool = ( pair.value_string == "true" );
-                                }
-                                else if( pair.value_string == "null" )
-                                {
-                                    pair.type =  meta_api::json::Type::Null;
-                                }
-                                else
-                                {
-                                    GetLogger( this.GetVersion() ).error( "Invalid non-string value \"{}\" at {}{}\n", { EscapeSequences(pair.value_string), this.GetCurrentLine(), this.GetLastRead() } );
-                                    this.error++;
-                                    return false;
-                                }
+								if( value_is_string )
+								{
+									pair.type = meta_api::json::Type::String;
+								}
+								else if( g_Utility.IsStringInt( pair.value_string ) )
+								{
+									pair.type =  meta_api::json::Type::Integer;
+									pair.value_int = atoi( pair.value_string );
+								}
+								else if( g_Utility.IsStringFloat( pair.value_string ) )
+								{
+									pair.type =  meta_api::json::Type::Float;
+									pair.value_float = atof( pair.value_string );
+								}
+								else if( pair.value_string == "false" || pair.value_string == "true" )
+								{
+									pair.type =  meta_api::json::Type::Boolean;
+									pair.value_bool = ( pair.value_string == "true" );
+								}
+								else if( pair.value_string == "null" )
+								{
+									pair.type =  meta_api::json::Type::Null;
+								}
+								else
+								{
+									GetLogger( this.GetVersion() ).error( "Invalid non-string value \"{}\" at {}{}\n", { EscapeSequences(pair.value_string), this.GetCurrentLine(), this.GetLastRead() } );
+									this.error++;
+									return false;
+								}
 
-                                if( debug )
-                                {
-                                    string quote = ( pair.type == meta_api::json::Type::String ? "\"" : "" );
-                                    GetLogger( this.GetVersion() ).debug( "{}->\"{}\": {}{}{} ({})\n", { string( data[ "path" ] ), pair.key, quote, pair.value_string, meta_api::json::Type::ToString(pair.type) } );
-                                }
+								if( debug )
+								{
+									string quote = ( pair.type == meta_api::json::Type::String ? "\"" : "" );
+									GetLogger( this.GetVersion() ).debug( "{}->\"{}\": {}{}{} ({})\n", { string( data[ "path" ] ), pair.key, quote, pair.value_string, meta_api::json::Type::ToString(pair.type) } );
+								}
 
-                                if( stop )
-                                {
-                                    data[ "stop" ] = true;
-                                }
-                                /*
-                                else if( !had_comma && pairs > 0 )
-                                {
-                                    this.error++;
-                                    GetLogger( this.GetVersion() ).error( "Unexpected end of value without comma at {}{}\n", { this.GetCurrentLine(), this.GetLastRead() } );
-                                    return false;
-                                }
-                                */
+								if( stop )
+								{
+									data[ "stop" ] = true;
+								}
+								/*
+								else if( !had_comma && pairs > 0 )
+								{
+									this.error++;
+									GetLogger( this.GetVersion() ).error( "Unexpected end of value without comma at {}{}\n", { this.GetCurrentLine(), this.GetLastRead() } );
+									return false;
+								}
+								*/
 
-                                data[ "pairs" ] = ++pairs;
+								data[ "pairs" ] = ++pairs;
 
-                                // Check for duplicated key names
-                                array<string>@ keys;
-                                if( !data.get( "keys", @keys ) )
-                                {
-                                    @keys = { pair.key };
-                                    data[ "keys" ] = keys;
-                                }
-                                else if( keys.find( pair.key ) < 0 )
-                                {
-                                    keys.insertLast( pair.key );
-                                }
-                                else
-                                {
-                                    GetLogger( this.GetVersion() ).error( "Duplicated key name \"{}\" at {}{}\n", { pair.key, this.GetCurrentLine(), this.GetLastRead() } );
-                                    this.error++;
-                                    return false;
-                                }
+								// Check for duplicated key names
+								array<string>@ keys;
+								if( !data.get( "keys", @keys ) )
+								{
+									@keys = { pair.key };
+									data[ "keys" ] = keys;
+								}
+								else if( keys.find( pair.key ) < 0 )
+								{
+									keys.insertLast( pair.key );
+								}
+								else
+								{
+									GetLogger( this.GetVersion() ).error( "Duplicated key name \"{}\" at {}{}\n", { pair.key, this.GetCurrentLine(), this.GetLastRead() } );
+									this.error++;
+									return false;
+								}
 
-                                return true;
-                            }
+								return true;
+							}
 
-                            if( stop )
-                            {
-                                CloseObject( ObjectType, had_comma, pairs );
-                                return false;
-                            }
+							if( stop )
+							{
+								CloseObject( ObjectType, had_comma, pairs );
+								return false;
+							}
 
-                            continue;
-                        }
+							continue;
+						}
 
-                        if( c == '}' || c == ']' )
-                        {
-                            if( c == '}' && is_array )
-                                return ErrorUnexpected( "]", c );
-                            if( c == ']' && is_object )
-                                return ErrorUnexpected( "}", c );
+						if( c == '}' || c == ']' )
+						{
+							if( c == '}' && is_array )
+								return ErrorUnexpected( "]", c );
+							if( c == ']' && is_object )
+								return ErrorUnexpected( "}", c );
 
-                            CloseObject( ObjectType, had_comma, pairs );
-                            return false;
-                        }
+							CloseObject( ObjectType, had_comma, pairs );
+							return false;
+						}
 
-                        if( reading_key )
-                        {
-                            if( c != '"' )
-                                return ErrorUnexpected( "\"", c, "Key name" );
-                            in_string = true;
-                            continue;
-                        }
+						if( reading_key )
+						{
+							if( c != '"' )
+								return ErrorUnexpected( "\"", c, "Key name" );
+							in_string = true;
+							continue;
+						}
 
-                        this.error++;
-                        GetLogger( this.GetVersion() ).error( "Unexpected \"{}\" at {}{}\n", { c, this.GetCurrentLine(), this.GetLastRead() } );
-                        return false;
-                    }
+						this.error++;
+						GetLogger( this.GetVersion() ).error( "Unexpected \"{}\" at {}{}\n", { c, this.GetCurrentLine(), this.GetLastRead() } );
+						return false;
+					}
 
-                    if( in_string )
-                    {
-                        this.error++;
-                        GetLogger( this.GetVersion() ).error( "Reached end of parser with an unterminated string!\n" );
-                    }
+					if( in_string )
+					{
+						this.error++;
+						GetLogger( this.GetVersion() ).error( "Reached end of parser with an unterminated string!\n" );
+					}
 
-                    return false;
-                }
-            } // Deserializer
-        } // parser
-    } // json
+					return false;
+				}
+			} // Deserializer
+		} // parser
+	} // json
 } // meta_api

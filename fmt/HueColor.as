@@ -26,51 +26,51 @@
 
 class HueColor
 {
-    float Color;
+	float Color;
 
-    HueColor() {}
+	HueColor() {}
 
-    HueColor( float color )
-    {
-        this.Color = color;
-    }
+	HueColor( float color )
+	{
+		this.Color = color;
+	}
 
-    void opAssign( float color )
-    {
-        this.Color = color;
-    }
+	void opAssign( float color )
+	{
+		this.Color = color;
+	}
 
-    void opAssign( RGBA color )
-    {
-        fmt::hue::convert( color.r, color.g, color.b, this.Color );
-    }
+	void opAssign( RGBA color )
+	{
+		fmt::hue::convert( color.r, color.g, color.b, this.Color );
+	}
 
-    void opAssign( HueColor& color )
-    {
-        this.Color = color.Color;
-    }
+	void opAssign( HueColor& color )
+	{
+		this.Color = color.Color;
+	}
 
-    void opAssign( int[] color )
-    {
-        fmt::hue::convert( color[0], color[1], color[2], this.Color );
-    }
+	void opAssign( int[] color )
+	{
+		fmt::hue::convert( color[0], color[1], color[2], this.Color );
+	}
 
-    void opAssign( uint8[] color )
-    {
-        fmt::hue::convert( color[0], color[1], color[2], this.Color );
-    }
+	void opAssign( uint8[] color )
+	{
+		fmt::hue::convert( color[0], color[1], color[2], this.Color );
+	}
 
-    RGBA ToRGBA() const
-    {
-        RGBA color;
-        fmt::hue::convert( this.Color, color.r, color.g, color.b );
-        return color;
-    }
+	RGBA ToRGBA() const
+	{
+		RGBA color;
+		fmt::hue::convert( this.Color, color.r, color.g, color.b );
+		return color;
+	}
 
-    uint8[] ToList() const
-    {
-        uint8[] color(3);
-        fmt::hue::convert( this.Color, color[0], color[1], color[2] );
-        return color;
-    }
+	uint8[] ToList() const
+	{
+		uint8[] color(3);
+		fmt::hue::convert( this.Color, color[0], color[1], color[2] );
+		return color;
+	}
 }
