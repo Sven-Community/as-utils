@@ -106,7 +106,8 @@ void StupidSpam()
 void ScheduledTask( Entity&in entity )
 {
     CBaseEntity@ scheduledEntity = entity.toEntity;
-    logger.info( "Scheduled Entity = {}", ( scheduledEntity !is null ? string(entity.toEntvars.classname) : "null" ) );
+    entvars_t@ scheduledEntvars = entity.toEntvars;
+    logger.info( "Scheduled Entity = {}", ( scheduledEntity !is null ? string( scheduledEntvars.classname ) : "null" ) );
 
     if( scheduledEntity !is null )
     {

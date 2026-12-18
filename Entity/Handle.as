@@ -164,10 +164,11 @@ class Handle
 
         if( other !is null )
         {
-            otherEntity = other.toEntity;
+            @otherEntity = other.toEntity;
         }
 
         CBaseEntity@ thisEntity = this.toEntity;
+
         return ( otherEntity !is null && thisEntity !is null && otherEntity is thisEntity );
     }
 
