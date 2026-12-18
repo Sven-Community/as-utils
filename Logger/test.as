@@ -105,9 +105,11 @@ void StupidSpam()
 
 void ScheduledTask( Entity&in entity )
 {
-    logger.info( "Scheduled Entity = {}", ( entity.toEntity !is null ? string(entity.toEntvars.classname) : "null" ) );
+    CBaseEntity@ scheduledEntity = entity.toEntity;
+    entvars_t@ scheduledEntvars = entity.toEntvars;
+    logger.info( "Scheduled Entity = {}", ( scheduledEntity !is null ? string( scheduledEntvars.classname ) : "null" ) );
 
-    if( entity.toEntity !is null )
+    if( scheduledEntity !is null )
     {
         entity.Remove();
         g_Scheduler.SetTimeout( "ScheduledTask", 0.1f, entity );
