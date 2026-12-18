@@ -160,7 +160,15 @@ class Handle
 
     bool opEquals( Handle@&in other )
     {
-        return( other !is null && other.toEntity !is null && this.toEntity !is null && other.toEntity is this.toEntity );
+        CBaseEntity@ otherEntity = null;
+
+        if( other !is null )
+        {
+            otherEntity = other.toEntity;
+        }
+
+        CBaseEntity@ thisEntity = this.toEntity;
+        return ( otherEntity !is null && thisEntity !is null && otherEntity is thisEntity );
     }
 
     /**
@@ -249,9 +257,11 @@ class Handle
      */
     int get_Index() property
     {
-        if( this.toEntity !is null )
+        CBaseEntity@ entity = this.toEntity;
+
+        if( entity !is null )
         {
-            return this.toEntity.entindex();
+            return entity.entindex();
         }
         return -1;
     }

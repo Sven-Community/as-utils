@@ -88,7 +88,15 @@ class Entity :
 
     bool opEquals( Entity@&in other )
     {
-        return ( other !is null && other.toEntity !is null && this.toEntity !is null && other.toEntity is this.toEntity );
+        CBaseEntity@ otherEntity = null;
+
+        if( other !is null )
+        {
+            otherEntity = other.toEntity;
+        }
+
+        CBaseEntity@ thisEntity = this.toEntity;
+        return ( otherEntity !is null && thisEntity !is null && otherEntity is thisEntity );
     }
 
     /**
